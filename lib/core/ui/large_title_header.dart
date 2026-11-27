@@ -1,54 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/app/side_nav.dart';
+import 'package:talk_it_out/core/ui/appearance.dart';
+import 'package:talk_it_out/core/ui/depth.dart';
 import 'package:flutter/services.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/page_padding.dart';
 
-/// The bold header for top-level screens (Groups, Feed, Alerts): a deep
-/// black panel with soft light glows, a large white title, an optional
-/// one-line subtitle and actions. Rounded at the bottom so the page reads
-/// as a sheet beneath it. Static: no endless motion.
+/// The header for top-level screens (Groups, Feed, Alerts, Profile): the
+/// clean editorial header from the Stitch export (Run 132). White, a
+/// hairline below, a small grey caption above a large dark title, and
+/// actions on the right. Static: no endless motion.
 class LargeTitleHeader extends StatelessWidget implements PreferredSizeWidget {
   const LargeTitleHeader({
     required this.title,
     this.subtitle,
     this.actions = const [],
-    this.background = Colors.white,
+    this.background,
+    this.maxContent = 860,
     super.key,
   });
 
-  /// Height of the panel below the status bar.
-  static const height = 96.0;
+  /// The width of the page's content column on wide screens, so the
+  /// header lines up with it (the profile uses 1280, Run 153).
+  final double maxContent;
+
+  /// Height of the header below the status bar.
+  static const height = 88.0;
 
   final String title;
   final String? subtitle;
   final List<Widget> actions;
 
-  /// Kept for older callers; the header is always the black hero.
-  final Color background;
+  /// Kept for older callers; the header is always white.
+  final Color? background;
 
   @override
   Size get preferredSize => const Size.fromHeight(height);
 
   @override
   Widget build(BuildContext context) {
-    final side = pageHPad(MediaQuery.sizeOf(context).width);
+    final width = MediaQuery.sizeOf(context).width;
+    final side = maxContent > 860 && width >= 1100
+        ? ((width - maxContent) / 2).clamp(32.0, double.infinity)
+        : pageHPad(width);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
-          color: HeroInk.ink,
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x29000000),
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
+      value: SystemUiOverlayStyle.dark,
+      // Run 152: a soft gradient from the card colour into a faint cream
+      // (light) or charcoal (dark), with the theme toggle always visible.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Brand.card, Brand.soft, Brand.accentSoft],
+          ),
+          border: Border(bottom: BorderSide(color: Brand.border)),
         ),
-        child: CustomPaint(
-          painter: const _GlowPainter(),
+        child: DriftingLight(
           child: SafeArea(
             bottom: false,
             child: MediaQuery.withClampedTextScaling(
@@ -58,13 +66,13 @@ class LargeTitleHeader extends StatelessWidget implements PreferredSizeWidget {
                 child: Padding(
                   // Lines up with the page's centred column on wide screens.
                   padding: EdgeInsets.fromLTRB(
-                    side < 22 ? 22 : side,
-                    10,
+                    side < 20 ? 20 : side,
+                    6,
                     side < 14 ? 14 : side,
-                    16,
+                    12,
                   ),
                   child: IconTheme.merge(
-                    data: const IconThemeData(color: Colors.white),
+                    data: IconThemeData(color: Brand.ink),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -80,10 +88,10 @@ class LargeTitleHeader extends StatelessWidget implements PreferredSizeWidget {
                                     subtitle!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: HeroInk.inkSoft,
+                                      height: 18 / 13,
+                                      color: Brand.inkSoft,
                                     ),
                                   ),
                                 ),
@@ -91,18 +99,32 @@ class LargeTitleHeader extends StatelessWidget implements PreferredSizeWidget {
                                 title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 32,
-                                  height: 1.1,
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  height: 34 / 28,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: -1.2,
-                                  color: Colors.white,
+                                  letterSpacing: -0.8,
+                                  color: Brand.ink,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        ...actions,
+                        // One row of same-size round buttons, evenly
+                        // spaced and centred on each other (Run 156).
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8,
+                          children: [
+                            // One toggle only: wide screens have it in the
+                            // sidebar (Run 157).
+                            if (!SidebarScope.visible(context))
+                              const ThemeToggleButton(
+                                size: HeaderIconButton.size,
+                              ),
+                            ...actions,
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -116,15 +138,58 @@ class LargeTitleHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Colours for content placed on the black hero.
+/// Colours for content placed in the header (light since Run 132).
 abstract final class HeroInk {
-  static const ink = Color(0xFF0A0A0A);
-  static const inkSoft = Color(0xB3FFFFFF);
-  static const line = Color(0x33FFFFFF);
-  static const fill = Color(0x1AFFFFFF);
+  static Color get ink => Brand.card;
+  static Color get inkSoft => Brand.inkSoft;
+  static Color get line => Brand.border;
+  static Color get fill => Brand.soft;
 }
 
-/// A round avatar button for the hero (white disc, dark icon).
+/// A round icon button for the header. It matches the theme toggle and
+/// the avatar (same size, fill and hairline), so the header's actions
+/// read as one tidy row (Run 156).
+class HeaderIconButton extends StatelessWidget {
+  const HeaderIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    super.key,
+  });
+
+  static const size = 40.0;
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: Material(
+          color: Brand.muted,
+          shape: CircleBorder(side: BorderSide(color: Brand.border)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(icon, size: 19, color: Brand.ink),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round avatar button for the header, the same size as the other
+/// header buttons.
 class HeroAvatarButton extends StatelessWidget {
   const HeroAvatarButton({
     required this.onTap,
@@ -139,26 +204,26 @@ class HeroAvatarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const fallback = Icon(Icons.person_outline, size: 19, color: Brand.ink);
+    final fallback = Icon(Icons.person_outline, size: 19, color: Brand.ink);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
-        shape: const CircleBorder(
-          side: BorderSide(color: HeroInk.line, width: 2),
-        ),
+        color: Brand.muted,
+        shape: CircleBorder(side: BorderSide(color: Brand.border)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 38,
-            height: 38,
+            width: HeaderIconButton.size,
+            height: HeaderIconButton.size,
             child: avatarUrl != null
-                ? Image.network(
-                    avatarUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => fallback,
+                ? TrueColors(
+                    child: Image.network(
+                      avatarUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => fallback,
+                    ),
                   )
                 : fallback,
           ),
@@ -166,41 +231,4 @@ class HeroAvatarButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GlowPainter extends CustomPainter {
-  const _GlowPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    void glow(Offset center, double radius, Color color) {
-      canvas.drawCircle(
-        center,
-        radius,
-        Paint()
-          ..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)])
-              .createShader(Rect.fromCircle(center: center, radius: radius)),
-      );
-    }
-
-    // Warm cream light from the top right, a cool hint bottom left.
-    glow(
-      Offset(size.width * 0.92, -size.height * 0.15),
-      size.height * 1.5,
-      const Color(0x40F7E7C6),
-    );
-    glow(
-      Offset(size.width * 0.05, size.height * 1.2),
-      size.height * 1.1,
-      const Color(0x1FBFD4FF),
-    );
-    // Hairline highlight along the bottom edge.
-    canvas.drawRect(
-      Rect.fromLTWH(0, size.height - 1, size.width, 1),
-      Paint()..color = const Color(0x14FFFFFF),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GlowPainter oldDelegate) => false;
 }

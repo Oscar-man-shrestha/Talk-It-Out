@@ -8,6 +8,7 @@ import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/motion.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/app/side_nav.dart';
+import 'package:talk_it_out/features/onboarding/quick_tour.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({required this.navigationShell, super.key});
@@ -15,7 +16,10 @@ class AppShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      QuickTourHost(shell: navigationShell, child: _build(context, ref));
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadCountProvider).value ?? 0;
     final groupUnread = ref.watch(groupsUnreadTotalProvider);
     // Laptops and tablets in landscape: a sidebar instead of the tab bar,
@@ -53,8 +57,8 @@ class AppShell extends ConsumerWidget {
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: Brand.card,
           border: Border(top: BorderSide(color: Brand.border)),
           boxShadow: [
             BoxShadow(
@@ -71,7 +75,7 @@ class AppShell extends ConsumerWidget {
               (states) => IconThemeData(
                 size: 23,
                 color: states.contains(WidgetState.selected)
-                    ? Colors.white
+                    ? Brand.onAccent
                     : Brand.inkSoft,
               ),
             ),
@@ -90,10 +94,10 @@ class AppShell extends ConsumerWidget {
           ),
           child: NavigationBar(
             height: 62,
-            indicatorColor: Brand.ink,
+            indicatorColor: Brand.accent,
             indicatorShape: const StadiumBorder(),
             animationDuration: Motion.medium,
-            backgroundColor: Colors.white,
+            backgroundColor: Brand.card,
             elevation: 0,
             selectedIndex: navigationShell.currentIndex,
             onDestinationSelected: (index) {
@@ -113,7 +117,7 @@ class AppShell extends ConsumerWidget {
                 ),
                 selectedIcon: Badge(
                   isLabelVisible: groupUnread > 0,
-                  backgroundColor: Colors.white,
+                  backgroundColor: Brand.card,
                   textColor: Brand.ink,
                   label: Text(unreadBadgeLabel(groupUnread)),
                   child: const Icon(PhosphorIconsFill.usersThree),

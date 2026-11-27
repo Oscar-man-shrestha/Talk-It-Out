@@ -78,14 +78,14 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onDark = highlighted;
-    final ink = onDark ? Colors.white : Brand.ink;
-    final soft = onDark ? Colors.white.withValues(alpha: 0.7) : Brand.inkSoft;
+    final ink = onDark ? Brand.card : Brand.ink;
+    final soft = onDark ? Brand.card.withValues(alpha: 0.7) : Brand.inkSoft;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: highlighted
           ? BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF2B2B30), Brand.ink],
@@ -124,7 +124,7 @@ class _PlanCard extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: onDark
-                        ? Colors.white.withValues(alpha: 0.14)
+                        ? Brand.card.withValues(alpha: 0.14)
                         : Brand.muted,
                     borderRadius: BorderRadius.circular(999),
                   ),
@@ -214,7 +214,7 @@ class HowYouPay extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(PhosphorIconsRegular.lockSimple, size: 18, color: Brand.ink),
               SizedBox(width: 8),
@@ -245,7 +245,7 @@ class HowYouPay extends StatelessWidget {
                   ),
                   child: Text(
                     m,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: Brand.ink,
@@ -265,16 +265,16 @@ class HowYouPay extends StatelessWidget {
                     width: 22,
                     height: 22,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: Brand.ink,
+                    decoration: BoxDecoration(
+                      color: Brand.accent,
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       '${i + 1}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: Brand.onAccent,
                       ),
                     ),
                   ),
@@ -282,7 +282,7 @@ class HowYouPay extends StatelessWidget {
                   Expanded(
                     child: Text(
                       step,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         height: 1.4,
                         color: Brand.ink,

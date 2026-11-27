@@ -12,6 +12,7 @@ import 'package:talk_it_out/core/api/dio_provider.dart';
 import 'package:talk_it_out/core/mock/mock_controls.dart';
 import 'package:talk_it_out/core/storage/token_store.dart';
 import 'package:talk_it_out/core/ui/page_padding.dart';
+import 'package:talk_it_out/features/premium/premium_providers.dart';
 
 /// Every main screen at phone, tablet and desktop sizes, and with large
 /// text on phones, must lay out without overflow or other layout errors.
@@ -37,7 +38,26 @@ const _signedInRoutes = [
   '/starred',
   '/chat-theme',
   '/people/u2',
+  '/find',
+  // Run 149: Premium extras and the new post screen.
+  '/labs',
+  '/profile-views',
+  '/stickers',
+  '/feed/new',
   '/legal/terms',
+  // Premium for every member (Run 133); teasers without Premium.
+  '/digest',
+  '/voice',
+  '/later',
+];
+
+/// The same Premium screens with Premium on (their real content).
+const _premiumRoutes = [
+  '/digest',
+  '/voice',
+  '/later',
+  '/groups/g1',
+  '/premium',
 ];
 
 const _signedOutRoutes = ['/login', '/register', '/forgot-password'];
@@ -63,6 +83,7 @@ Future<List<String>> _layoutErrors(
   _Device device,
   List<String> routes, {
   required bool signedIn,
+  bool premium = false,
 }) async {
   final errors = <String>[];
   final previous = FlutterError.onError;
@@ -100,6 +121,19 @@ Future<List<String>> _layoutErrors(
   final container = ProviderScope.containerOf(
     tester.element(find.byType(TalkItOutApp)),
   );
+  if (premium) {
+    await container.read(storePurchasesProvider).buy();
+    await container.read(entitlementsProvider.notifier).syncNow();
+    await container
+        .read(memberPremiumRepositoryProvider)
+        .schedule(
+          'g1',
+          text: 'Please share the glossary draft before the Friday review.',
+          isAnonymous: false,
+          sendAt: DateTime.now().add(const Duration(hours: 5)),
+        );
+    await tester.pumpAndSettle();
+  }
   final GoRouter router = container.read(routerProvider);
   for (final route in routes) {
     current = route;
@@ -150,8 +184,8 @@ void main() {
   });
 
   test('page padding is continuous and lines content up', () {
-    expect(pageHPad(320), 12);
-    expect(pageHPad(599), 12);
+    expect(pageHPad(320), 16);
+    expect(pageHPad(599), 16);
     expect(pageHPad(600), 20);
     expect(pageHPad(900), 20);
     expect(pageHPad(1440), 290);
@@ -166,6 +200,17 @@ void main() {
         device,
         _signedInRoutes,
         signedIn: true,
+      );
+      expect(errors, isEmpty, reason: errors.join('\n'));
+    });
+
+    testWidgets('Premium screens fit: ${device.name}', (tester) async {
+      final errors = await _layoutErrors(
+        tester,
+        device,
+        _premiumRoutes,
+        signedIn: true,
+        premium: true,
       );
       expect(errors, isEmpty, reason: errors.join('\n'));
     });

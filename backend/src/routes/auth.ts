@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { assertInGoodStanding } from '../strikes';
 import argon2 from 'argon2';
 import { Pool } from 'pg';
 import { z } from 'zod';
@@ -147,7 +148,7 @@ export function createAuthRouter(
     }
 
     const { rows } = await pool.query(
-      'SELECT id, name, email, password_hash, token_version FROM users WHERE email = $1',
+      'SELECT id, name, email, password_hash, token_version, banned_at, suspended_until FROM users WHERE email = $1',
       [body.email],
     );
     const user = rows[0];
@@ -164,6 +165,7 @@ export function createAuthRouter(
       throw unauthorized('Email or password is incorrect.');
     }
     clearLoginFailures(body.email);
+    assertInGoodStanding(user);
     const token = signAccessToken(
       { jwtSecret, jwtExpiresIn: appConfig.jwtExpiresIn },
       user.id,

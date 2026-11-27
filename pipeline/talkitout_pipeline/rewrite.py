@@ -97,9 +97,24 @@ Examples of the task (made-up messages; never copy their content):
 #: ignored, so a bad hint can never change what a message says.
 TONE_HINTS: dict[str, str] = {
     "professional": "",
-    "direct": "Prefer short, plain, direct sentences.",
-    "socratic": "Where the sender raises a concern, a curious, open framing is welcome, but keep every statement a statement.",
-    "empathetic": "Use warm, considerate wording that acknowledges people's effort.",
+    # Run 134: each tone must read clearly different (the writing coach
+    # shows them side by side), while the rules above still win.
+    "direct": (
+        "Tone: direct. Use one or two short, plain sentences that keep "
+        "every point the sender made, and nothing more. Prefer calm "
+        "'I' statements over blame."
+    ),
+    "socratic": (
+        "Tone: curious. State the sender's concern calmly, then end with one "
+        "open, constructive question to the group about how to address it "
+        "(for example 'Could we ...?'). Do not add new facts."
+    ),
+    "empathetic": (
+        "Tone: warm. Write as the sender, in the first person, never as a "
+        "reply to them. Open with a short appreciative clause such as 'I "
+        "appreciate everyone's work on this, but', then say the sender's "
+        "concern gently with 'I' statements instead of blame."
+    ),
 }
 
 _RELEVANT_LABELS = frozenset({"relevant", "borderline", "off_topic"})
@@ -202,8 +217,15 @@ class RewriteService:
                 {"role": "assistant", "content": output},
                 {"role": "user", "content": hint + _RETRY_SUFFIX},
             ]
+            # After an echo the model tends to repeat itself at a low
+            # temperature, so the retry is a little more varied (Run 142).
+            echo_retry = fallback is not None
             output = self._adapter.complete(
-                corrected, temperature=self._config.model_temperature, max_tokens=budget
+                corrected,
+                temperature=_echo_temperature(self._config.model_temperature, 1)
+                if echo_retry
+                else self._config.model_temperature,
+                max_tokens=budget,
             )
             try:
                 validated = _validate_output(text, output, self._config.max_output_chars)
@@ -213,6 +235,40 @@ class RewriteService:
                 if fallback is None:
                     raise
                 validated = fallback
+            if _normalized(validated) == _normalized(text) and looks_unpolished(text):
+                # Word for word after any retry (an echo, or a "keep the
+                # meaning" correction the model answered by copying the
+                # original): the copy becomes the fallback.
+                fallback = validated
+                # One last, warmer try that still keeps every negative and
+                # fact. The copy stays the fallback, so nothing is lost.
+                last = corrected + [
+                    {"role": "assistant", "content": output},
+                    {"role": "user", "content": _HINT_ECHO_AGAIN + _RETRY_SUFFIX},
+                ]
+                output = self._adapter.complete(
+                    last,
+                    temperature=_echo_temperature(self._config.model_temperature, 2),
+                    max_tokens=budget,
+                )
+                try:
+                    validated = _validate_output(
+                        text, output, self._config.max_output_chars
+                    )
+                except OutputValidationError:
+                    validated = fallback
+                if _normalized(validated) == _normalized(text):
+                    # The model kept copying. Swap the harsh words for calm
+                    # ones (every fact and negative stays), if that passes
+                    # the same checks; otherwise the copy stands.
+                    softened = soften(text)
+                    if _normalized(softened) != _normalized(text):
+                        try:
+                            validated = _validate_output(
+                                text, softened, self._config.max_output_chars
+                            )
+                        except OutputValidationError:
+                            validated = fallback
 
         intent = scoring.intent_preservation_score(text, validated)
         flags = tuple(moderation.detect(text))
@@ -241,6 +297,11 @@ _HINT_NEGATION = (
     " negative meaning."
 )
 _HINT_URL = "Your rewrite changed or left out a web address. Copy every web address exactly."
+_HINT_MEANING = (
+    "Your rewrite no longer says what the original says: it left out the"
+    " point, complaint or request. Keep the same point, complaint and request,"
+    " only in calmer words."
+)
 _HINT_TOO_LONG = (
     "Your rewrite added content that is not in the original. Keep the same"
     " meaning at a similar length and add nothing."
@@ -269,6 +330,19 @@ _HINT_ECHO = (
     " own words, keeping every fact and request."
 )
 
+_HINT_ECHO_AGAIN = (
+    "You repeated the message word for word. Do not reuse the harsh or casual"
+    " words; say the same concern politely, for example with 'I' statements."
+    " Keep every fact and every negative (not, no, nobody, never)."
+)
+
+
+def _echo_temperature(base: float, step: int) -> float:
+    """A warmer temperature for echo retries: at least 0.5, then 0.8."""
+    floor = 0.5 if step == 1 else 0.8
+    return max(base, floor)
+
+
 # Signs that a message is not yet professional. Used only to decide whether
 # an unchanged reply deserves one more try; never to reject or hide anything.
 _ROUGH_WORDS_RE = re.compile(
@@ -279,6 +353,54 @@ _ROUGH_WORDS_RE = re.compile(
 )
 _SHOUTING_RE = re.compile(r"\b[A-Z]{5,}\b")  # 5+ so acronyms like JSON pass
 _REPEATED_PUNCT_RE = re.compile(r"[!?]{2,}")
+
+
+# Calm replacements for the rough words above (Run 142). Used only as the
+# last fallback when the model keeps copying a harsh message word for word.
+_SOFTER: dict[str, str] = {
+    "honestly": "",
+    "lol": "",
+    "lmao": "",
+    "ugh": "",
+    "wtf": "",
+    "omg": "",
+    "damn": "",
+    "crap": "poor",
+    "crappy": "poor",
+    "garbage": "not good enough",
+    "trash": "not good enough",
+    "useless": "not working well",
+    "ridiculous": "unrealistic",
+    "stupid": "unclear",
+    "dumb": "unclear",
+    "sucks": "is not working well",
+    "suck": "do not work well",
+    "awful": "very difficult",
+    "terrible": "very difficult",
+    "pathetic": "disappointing",
+    "unusable": "hard to use",
+    "sick of": "frustrated with",
+    "fed up": "frustrated",
+    "seriously": "",
+    "whatever": "",
+    "nonsense": "unclear",
+    "joke": "concern",
+    "bs": "",
+}
+
+
+def soften(text: str) -> str:
+    """Deterministic, meaning-keeping softening: calm words for rough ones,
+    shouting lowered, "!!"/"??" collapsed. Never adds or drops facts."""
+    out = text
+    for rough, calm in sorted(_SOFTER.items(), key=lambda kv: -len(kv[0])):
+        out = re.sub(rf"\b{re.escape(rough)}\b,?\s*", (calm + " ") if calm else "", out, flags=re.IGNORECASE)
+    out = re.sub(r"\b[A-Z]{5,}\b", lambda m: m.group(0).lower(), out)
+    out = re.sub(r"!{2,}", "!", out)
+    out = re.sub(r"\?{2,}", "?", out)
+    out = re.sub(r"\s{2,}", " ", out).strip()
+    out = re.sub(r"\s+([.,!?])", r"\1", out)
+    return out[:1].upper() + out[1:] if out else out
 
 
 def looks_unpolished(text: str) -> bool:
@@ -395,6 +517,19 @@ def _validate_output(original: str, output: str, max_output_chars: int) -> str:
             code="intent_not_preserved",
             retry_hint=_HINT_AI_DIRECTED,
         )
+    # Neural meaning check (Run 156): a calm rewrite that no longer says
+    # what the sender said ("Bob keeps taking credit for my work" ->
+    # "Team communication could be improved") is not a rewrite. Abusive
+    # originals are exempt (their rewrite must change a lot), and so are
+    # very short ones.
+    if not moderation.detect(original) and len(original.split()) >= 5:
+        similarity = scoring.semantic_similarity(original, candidate)
+        if similarity is not None and similarity < scoring.MEANING_LOW:
+            raise OutputValidationError(
+                "rewrite drifted from the original's meaning",
+                code="intent_not_preserved",
+                retry_hint=_HINT_MEANING,
+            )
     for url in _URL_RE.findall(original):
         if url not in candidate:
             raise OutputValidationError(

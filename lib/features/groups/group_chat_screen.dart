@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/core/voice/transcript_cleanup.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +14,8 @@ import 'package:talk_it_out/core/ui/labels.dart';
 import 'package:talk_it_out/core/ui/screen_async.dart';
 import 'package:talk_it_out/core/widgets/async_body.dart';
 import 'package:talk_it_out/features/auth/session_controller.dart';
+import 'package:talk_it_out/features/groups/voice_typing_sheet.dart';
+import 'package:talk_it_out/core/utils/image_drop.dart';
 import 'package:talk_it_out/features/groups/data/message_reactions.dart';
 import 'package:talk_it_out/features/groups/data/my_message_status.dart';
 import 'package:talk_it_out/features/groups/data/published_message.dart';
@@ -30,6 +34,7 @@ import 'package:talk_it_out/core/ui/motion.dart';
 import 'package:talk_it_out/features/groups/chat_header.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/core/ui/emoji_text.dart';
+import 'package:talk_it_out/features/premium/member_premium_screens.dart';
 import 'package:talk_it_out/features/premium/chat_prefs.dart';
 import 'package:talk_it_out/features/premium/premium_providers.dart';
 
@@ -164,9 +169,9 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
       ref.invalidate(groupsProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('You left the group.'),
-            backgroundColor: Brand.ink,
+            backgroundColor: Brand.accent,
           ),
         );
         context.go('/groups');
@@ -210,11 +215,14 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 900;
     final isMobile = screenWidth < 600;
-    final hPad = isDesktop ? (screenWidth - 860) / 2 : (isMobile ? 12.0 : 20.0);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Run 153: the chat uses the full width on laptops, like WhatsApp
+    // Desktop, with modest side margins instead of a narrow centred column.
+    final hPad = isDesktop
+        ? (screenWidth * 0.04).clamp(24.0, 72.0)
+        : (isMobile ? 12.0 : 20.0);
 
     return Scaffold(
-      backgroundColor: isDark ? Brand.ink : Brand.canvas,
+      backgroundColor: Brand.canvas,
       appBar: ChatHeader(
         title: group.value?.agenda ?? AppStrings.groupChatTitle,
         subtitle: [
@@ -245,7 +253,8 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
             ),
           PopupMenuButton<String>(
             tooltip: 'Session options',
-            iconColor: Colors.white,
+            // Ink on the header's card colour (onAccent made it invisible).
+            iconColor: Brand.ink,
             icon: const Icon(PhosphorIconsRegular.dotsThreeVertical),
             onSelected: (value) {
               if (value == 'info') {
@@ -270,7 +279,7 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
                 showDialog<void>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Row(
+                    title: Row(
                       children: [
                         Icon(
                           PhosphorIconsRegular.shield,
@@ -342,7 +351,7 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
                 value: 'starred',
                 child: Text(AppStrings.starredTitle),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'shield',
                 child: Row(
                   children: [
@@ -423,18 +432,18 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
                         Container(
                           width: 64,
                           height: 64,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: Brand.card,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             PhosphorIconsRegular.chatsCircle,
                             size: 32,
                             color: Brand.ink,
                           ),
                         ),
                         const SizedBox(height: 16),
-                        const Text(
+                        Text(
                           'No messages yet. Start the conversation.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -521,7 +530,7 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
                           key: const ValueKey('jump-latest'),
                           heroTag: null,
                           tooltip: AppStrings.jumpToLatest,
-                          backgroundColor: Colors.white,
+                          backgroundColor: Brand.card,
                           foregroundColor: Brand.ink,
                           elevation: 2,
                           onPressed: _jumpToLatest,
@@ -534,8 +543,8 @@ class _GroupChatScreenState extends ConsumerState<GroupChatScreen> {
             ),
             if (group.value != null)
               Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
+                decoration: BoxDecoration(
+                  color: Brand.card,
                   border: Border(top: BorderSide(color: Brand.border)),
                 ),
                 padding: EdgeInsets.symmetric(
@@ -654,13 +663,8 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
   Color _authorColor(String name) {
     if (name.contains('Anonymous')) return Brand.inkSoft;
     final hash = name.codeUnits.fold(0, (acc, c) => acc + c);
-    const colors = [
-      Brand.ink,
-      Color(0xFF27272A),
-      Color(0xFF3F3F46),
-      Color(0xFF52525B),
-      Color(0xFF18181B),
-    ];
+    // Sender names in distinct, quiet tones that work in both themes.
+    final colors = [Brand.ink, Brand.peachInk, Brand.inkSoft, Brand.accentInk];
     return colors[hash % colors.length];
   }
 
@@ -709,9 +713,9 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
       ref.invalidate(groupMessagesProvider(widget.groupId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Message deleted by Controller.'),
-            backgroundColor: Brand.ink,
+            backgroundColor: Brand.accent,
           ),
         );
       }
@@ -755,7 +759,6 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
     }
 
     final authorColor = _authorColor(senderName);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasScope =
         context.findAncestorWidgetOfExactType<ProviderScope>() != null ||
         context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
@@ -767,7 +770,7 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
     final isNarrow = screenW < 600;
     final bubbleMaxWidth = isNarrow
         ? screenW * 0.84
-        : (screenW < 900 ? 540.0 : 640.0);
+        : (screenW < 900 ? 560.0 : math.min(screenW * 0.62, 760.0));
 
     final emojiOnly =
         isEmojiOnly(messageBody) &&
@@ -782,11 +785,9 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
     final starred =
         hasScope &&
         ref.watch(starredProvider).any((m) => m.id == widget.message.id);
-    final bubbleColor = isMe
-        ? (isDark ? const Color(0xFF27272A) : Brand.accent)
-        : (isDark ? const Color(0xFF18181B) : Colors.white);
+    final bubbleColor = isMe ? Brand.accent : Brand.card;
     final metaColor = isMe
-        ? Colors.white.withValues(alpha: 0.62)
+        ? Brand.onAccent.withValues(alpha: 0.62)
         : Brand.inkFaint;
 
     // Time, anonymity shield and "sent" ticks, sized to sit at the end of
@@ -846,7 +847,7 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.1,
-                        color: isDark ? Colors.white : authorColor,
+                        color: authorColor,
                       ),
                     ),
                   ),
@@ -867,7 +868,7 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
                       borderRadius: BorderRadius.circular(5),
                       border: Border.all(color: Brand.accentBorder),
                     ),
-                    child: const Text(
+                    child: Text(
                       'CONTROLLER',
                       style: TextStyle(
                         fontSize: 8.5,
@@ -894,12 +895,12 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
               decoration: BoxDecoration(
                 color: isMe
-                    ? Colors.white.withValues(alpha: 0.12)
+                    ? Brand.onAccent.withValues(alpha: 0.1)
                     : Brand.muted,
                 borderRadius: BorderRadius.circular(10),
                 border: Border(
                   left: BorderSide(
-                    color: isMe ? Colors.white : Brand.ink,
+                    color: isMe ? Brand.onAccent : Brand.ink,
                     width: 3,
                   ),
                 ),
@@ -912,7 +913,7 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: isMe ? Colors.white : Brand.ink,
+                      color: isMe ? Brand.onAccent : Brand.ink,
                     ),
                   ),
                   const SizedBox(height: 1),
@@ -923,7 +924,7 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
                     style: TextStyle(
                       fontSize: 12,
                       color: isMe
-                          ? Colors.white.withValues(alpha: 0.75)
+                          ? Brand.onAccent.withValues(alpha: 0.75)
                           : Brand.inkSoft,
                     ),
                   ),
@@ -937,7 +938,7 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
       fontSize: emojiOnly ? 44 : 15,
       height: emojiOnly ? 1.1 : 1.38,
       letterSpacing: -0.1,
-      color: isMe ? Colors.white : (isDark ? Colors.white : Brand.ink),
+      color: isMe ? Brand.onAccent : Brand.ink,
     );
 
     final Widget bubble;
@@ -954,17 +955,24 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
         ],
       );
     } else {
+      // Run 153: a photo fills its bubble edge to edge, like Instagram,
+      // and the bubble is exactly as wide as the photo.
+      final hasPhoto = widget.message.attachmentId != null;
+      final photoWidth = math.min(
+        bubbleMaxWidth,
+        isNarrow ? screenW * 0.78 : 420.0,
+      );
       bubble = Container(
-        constraints: BoxConstraints(maxWidth: bubbleMaxWidth),
-        padding: EdgeInsets.fromLTRB(
-          widget.message.attachmentId != null ? 5 : 12,
-          widget.message.attachmentId != null ? 5 : 8,
-          widget.message.attachmentId != null ? 5 : 10,
-          6,
+        constraints: BoxConstraints(
+          maxWidth: hasPhoto ? photoWidth : bubbleMaxWidth,
         ),
+        clipBehavior: hasPhoto ? Clip.antiAlias : Clip.none,
+        padding: hasPhoto
+            ? const EdgeInsets.only(bottom: 7)
+            : const EdgeInsets.fromLTRB(12, 8, 10, 6),
         decoration: BoxDecoration(
           color: bubbleColor,
-          gradient: isMe && !isDark
+          gradient: isMe
               ? LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -996,25 +1004,26 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
             if (header != null)
               Padding(
                 padding: EdgeInsets.only(
-                  left: widget.message.attachmentId != null ? 7 : 0,
-                  top: widget.message.attachmentId != null ? 3 : 0,
+                  left: widget.message.attachmentId != null ? 12 : 0,
+                  top: widget.message.attachmentId != null ? 8 : 0,
+                  bottom: widget.message.attachmentId != null ? 6 : 0,
                 ),
                 child: header,
               ),
             ?quote,
             if (widget.message.attachmentId != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: ChatImage(
-                  groupId: widget.groupId,
-                  attachmentId: widget.message.attachmentId!,
-                ),
+              // Instagram-size photos (Run 153): the full photo, edge to edge.
+              ChatImage(
+                groupId: widget.groupId,
+                attachmentId: widget.message.attachmentId!,
+                width: photoWidth,
+                square: true,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 7),
             ],
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: widget.message.attachmentId != null ? 7 : 0,
+                horizontal: widget.message.attachmentId != null ? 12 : 0,
               ),
               // Text with the time tucked after its last line.
               child: Wrap(
@@ -1161,6 +1170,32 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
     );
   }
 
+  /// Remind me about this message (Premium, API.md 80).
+  Future<void> _remind() async {
+    if (!ref.read(isPremiumProvider)) {
+      await showPremiumUpsell(
+        context,
+        feature: AppStrings.remindMe,
+        body: 'Get a reminder about any message, so a decision or a deadline never slips.',
+      );
+      return;
+    }
+    final at = await pickLaterTime(context, title: AppStrings.remindMe);
+    if (at == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(memberPremiumRepositoryProvider)
+          .remind(widget.message.groupId, widget.message.id, at: at);
+      ref.invalidate(remindersProvider);
+      messenger.showSnackBar(
+        const SnackBar(content: Text(AppStrings.remindDone)),
+      );
+    } on RepositoryException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   /// Reactions and actions in one sheet (long press on phones, "More" on
   /// desktop).
   Future<void> _openActions({required bool isMe}) async {
@@ -1193,6 +1228,11 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
                     ? AppStrings.unstarMessage
                     : AppStrings.starMessage,
                 onTap: () => Navigator.of(ctx).pop('star'),
+              ),
+              _SheetAction(
+                icon: PhosphorIconsRegular.alarm,
+                label: AppStrings.remindMe,
+                onTap: () => Navigator.of(ctx).pop('remind'),
               ),
               _SheetAction(
                 icon: PhosphorIconsRegular.copy,
@@ -1242,6 +1282,8 @@ class _PublishedMessageTileState extends ConsumerState<PublishedMessageTile> {
             widget.message,
             widget.message.displaySender?.name ?? AppStrings.anonymousUser,
           );
+    } else if (action == 'remind') {
+      await _remind();
     } else if (action == 'copy') {
       Clipboard.setData(ClipboardData(text: widget.message.text));
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1270,7 +1312,7 @@ class _ReactionPicker extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Brand.card,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: Brand.border),
         boxShadow: const [
@@ -1305,11 +1347,11 @@ class _ReactionPicker extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.only(left: 2),
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Brand.muted,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 PhosphorIconsRegular.plus,
                 size: 18,
                 color: Brand.inkSoft,
@@ -1338,7 +1380,7 @@ class _ReactionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: mine ? Brand.ink : Colors.white,
+      color: mine ? Brand.ink : Brand.card,
       shape: StadiumBorder(
         side: BorderSide(color: mine ? Brand.ink : Brand.border),
       ),
@@ -1360,7 +1402,7 @@ class _ReactionBadge extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: mine ? Colors.white : Brand.ink,
+                    color: mine ? Brand.onAccent : Brand.ink,
                   ),
                 ),
               ],
@@ -1389,8 +1431,8 @@ class _HoverActions extends StatelessWidget {
     Widget button(IconData icon, String tip, VoidCallback? onTap) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Material(
-        color: Colors.white,
-        shape: const CircleBorder(side: BorderSide(color: Brand.border)),
+        color: Brand.card,
+        shape: CircleBorder(side: BorderSide(color: Brand.border)),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -1468,17 +1510,36 @@ class _ControllerMessageComposerState
     extends ConsumerState<_ControllerMessageComposer> {
   final _text = TextEditingController();
   var _busy = false;
+  void Function() _stopDrop = () {};
   PickedImage? _image;
 
   @override
   void initState() {
     super.initState();
+    // Web: drop a photo on the page or paste it (Run 143).
+    _stopDrop = watchDroppedImages((img) {
+      if (!mounted) return;
+      final bytes = Uint8List.fromList(img.bytes);
+      if (bytes.length > maxChatImageBytes) return;
+      setState(() => _image = (bytes: bytes, filename: img.filename));
+    });
     bindDraft(ref, 'ctrl:${widget.groupId}', _text);
+  }
+
+  /// Voice typing (Run 134) for announcements too.
+  Future<void> _voiceType() async {
+    final words = await showVoiceTyping(context);
+    if (words == null || words.isEmpty || !mounted) return;
+    final next = appendSpoken(_text.text, words);
+    _text.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
   }
 
   Future<void> _pickImage() async {
     try {
-      final picked = await pickChatImage();
+      final picked = await pickChatImageFrom(context);
       if (picked != null && mounted) setState(() => _image = picked);
     } on RepositoryException catch (e) {
       if (mounted) {
@@ -1490,6 +1551,7 @@ class _ControllerMessageComposerState
 
   @override
   void dispose() {
+    _stopDrop();
     _text.dispose();
     super.dispose();
   }
@@ -1533,9 +1595,9 @@ class _ControllerMessageComposerState
       ref.invalidate(groupMessagesProvider(widget.groupId));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Controller message published to group.'),
-            backgroundColor: Brand.ink,
+            backgroundColor: Brand.accent,
           ),
         );
       }
@@ -1572,7 +1634,7 @@ class _ControllerMessageComposerState
         child: Container(
           padding: EdgeInsets.all(isMobile ? 8 : 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Brand.card,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Brand.border),
             boxShadow: const [
@@ -1611,16 +1673,9 @@ class _ControllerMessageComposerState
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
+                        color: Brand.muted,
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: Brand.border),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A000000),
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1696,6 +1751,22 @@ class _ControllerMessageComposerState
                                   ),
                           ),
                           IconButton(
+                            key: const ValueKey('controller-voice-button'),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 40,
+                            ),
+                            icon: const Icon(
+                              PhosphorIconsRegular.microphone,
+                              color: Color(0xFF8696A0),
+                              size: 21,
+                            ),
+                            tooltip: AppStrings.voiceTyping,
+                            onPressed: _busy ? null : _voiceType,
+                          ),
+                          IconButton(
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
@@ -1719,7 +1790,7 @@ class _ControllerMessageComposerState
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: Brand.accent,
-                      foregroundColor: Colors.white,
+                      foregroundColor: Brand.onAccent,
                       shape: const StadiumBorder(),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -1729,12 +1800,12 @@ class _ControllerMessageComposerState
                     ),
                     onPressed: _busy ? null : _sendControllerNote,
                     child: _busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Brand.onAccent,
                             ),
                           )
                         : const Row(
@@ -1778,7 +1849,7 @@ class _QuotedReplyBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Brand.muted,
         borderRadius: BorderRadius.circular(8),
-        border: const Border(left: BorderSide(color: Brand.accent, width: 3.5)),
+        border: Border(left: BorderSide(color: Brand.accent, width: 3.5)),
       ),
       child: Row(
         children: [
@@ -1788,7 +1859,7 @@ class _QuotedReplyBar extends StatelessWidget {
               children: [
                 Text(
                   'Replying to $sender',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: Brand.ink,
@@ -1799,7 +1870,7 @@ class _QuotedReplyBar extends StatelessWidget {
                   replyingTo.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: Brand.inkSoft),
+                  style: TextStyle(fontSize: 11.5, color: Brand.inkSoft),
                 ),
               ],
             ),
@@ -1838,6 +1909,7 @@ class MessageComposer extends ConsumerStatefulWidget {
 class _MessageComposerState extends ConsumerState<MessageComposer> {
   final _text = TextEditingController();
   var _anonymous = false;
+  void Function() _stopDrop = () {};
   PickedImage? _image;
   var _busy = false;
   String? _error;
@@ -1846,6 +1918,13 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
   @override
   void initState() {
     super.initState();
+    // Web: drop a photo on the page or paste it (Run 143).
+    _stopDrop = watchDroppedImages((img) {
+      if (!mounted) return;
+      final bytes = Uint8List.fromList(img.bytes);
+      if (bytes.length > maxChatImageBytes) return;
+      setState(() => _image = (bytes: bytes, filename: img.filename));
+    });
     // On-device only: the draft is checked as it is typed, never sent.
     bindDraft(ref, 'msg:${widget.groupId}', _text);
     _text.addListener(() {
@@ -1856,13 +1935,14 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
 
   @override
   void dispose() {
+    _stopDrop();
     _text.dispose();
     super.dispose();
   }
 
   Future<void> _pickImage() async {
     try {
-      final picked = await pickChatImage();
+      final picked = await pickChatImageFrom(context);
       if (picked != null && mounted) setState(() => _image = picked);
     } on RepositoryException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -1884,6 +1964,106 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
     }
   }
 
+  /// Voice typing (Run 134): spoken words go into the message box, where
+  /// they can be edited; sending stays the normal path.
+  Future<void> _voiceType() async {
+    final words = await showVoiceTyping(context);
+    if (words == null || words.isEmpty || !mounted) return;
+    final next = appendSpoken(_text.text, words);
+    _text.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    setState(() => _error = null);
+  }
+
+  /// Writing coach (Premium, API.md 77): the draft in four tones.
+  Future<void> _coach() async {
+    final rawText = _text.text.trim();
+    if (rawText.isEmpty) {
+      setState(() => _error = AppStrings.coachEmpty);
+      return;
+    }
+    if (!ref.read(isPremiumProvider)) {
+      await showPremiumUpsell(
+        context,
+        feature: AppStrings.coachTitle,
+        body: AppStrings.coachBody,
+      );
+      return;
+    }
+    if (_anonymous) {
+      // A chosen tone could hint at who wrote an anonymous message.
+      setState(() => _error = AppStrings.coachAnonymous);
+      return;
+    }
+    final choice = await showWritingCoach(
+      context,
+      groupId: widget.groupId,
+      text: rawText,
+    );
+    if (choice != null && mounted) await _send(previewId: choice.previewId);
+  }
+
+  /// Schedule send (Premium, API.md 79).
+  Future<void> _schedule() async {
+    final rawText = _text.text.trim();
+    if (rawText.isEmpty) {
+      setState(() => _error = AppStrings.coachEmpty);
+      return;
+    }
+    if (!ref.read(isPremiumProvider)) {
+      await showPremiumUpsell(
+        context,
+        feature: AppStrings.scheduleTitle,
+        body: AppStrings.scheduleBody,
+      );
+      return;
+    }
+    final at = await pickLaterTime(
+      context,
+      title: AppStrings.scheduleTitle,
+      body: AppStrings.scheduleBody,
+    );
+    if (at == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(memberPremiumRepositoryProvider)
+          .schedule(
+            widget.groupId,
+            text: rawText,
+            isAnonymous: _anonymous,
+            sendAt: at,
+          );
+      _text.clear();
+      _anonymous = false;
+      ref.invalidate(scheduledProvider);
+      if (mounted) {
+        _toastAboveComposer(AppStrings.scheduleDone);
+      }
+    } on RepositoryException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// A note that floats just above the composer, so it never covers Send
+  /// (Run 155).
+  void _toastAboveComposer(String text) {
+    final composer = context.size?.height ?? 0;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, composer + 8),
+      ),
+    );
+  }
+
   Future<void> _send({String? previewId}) async {
     final rawText = _text.text.trim();
     if (rawText.isEmpty) {
@@ -1893,6 +2073,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
       return;
     }
 
+    Haptics.light();
     setState(() {
       _busy = true;
       _error = null;
@@ -1935,9 +2116,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
       widget.onClearReply?.call();
       ref.invalidate(myMessagesProvider(widget.groupId));
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text(AppStrings.statusPending)));
+        _toastAboveComposer(AppStrings.statusPending);
       }
     } on RepositoryException catch (error) {
       setState(() => _error = error.message);
@@ -1952,86 +2131,86 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isMobile = screenWidth < 600;
+    final isDesktop = screenWidth >= 900;
 
+    // Flat, like the Stitch composer (Run 138): the white bar around it
+    // is the frame, so no card inside a card. On wide screens it lines up
+    // with the message column; on phones it keeps a small gutter.
     return SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          isMobile ? 10 : 16,
-          6,
-          isMobile ? 10 : 16,
-          isMobile ? 8 : 12,
+          isDesktop ? 0 : (isMobile ? 10 : 12),
+          isMobile ? 8 : 10,
+          isDesktop ? 0 : (isMobile ? 10 : 12),
+          isMobile ? 6 : 10,
         ),
         child: Container(
-          padding: EdgeInsets.all(isMobile ? 10 : 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Brand.border),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 28,
-                offset: Offset(0, 10),
-              ),
-            ],
-          ),
+          padding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // What happens to a message, with the preview beside it
               // (stacked when space or large text needs it).
+              // One compact row of tools (Run 137): preview, the writing
+              // coach and send later, with the "what happens" note at the
+              // end when there is room.
               LayoutBuilder(
                 builder: (context, box) {
-                  final scale = MediaQuery.textScalerOf(context).scale(1);
-                  final stacked = box.maxWidth < 380 || scale > 1.15;
-                  const note = Text(
-                    'Rewritten for tone, then approved by the controller.',
-                    style: TextStyle(fontSize: 11.5, color: Brand.inkSoft),
-                  );
-                  final preview = TextButton.icon(
-                    key: const ValueKey('preview-button'),
-                    onPressed: _busy ? null : _preview,
-                    style: TextButton.styleFrom(
-                      foregroundColor: Brand.ink,
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                  final roomy =
+                      box.maxWidth >= 640 &&
+                      MediaQuery.textScalerOf(context).scale(1) <= 1.15;
+                  final tools = [
+                    _ComposerTool(
+                      key: const ValueKey('preview-button'),
+                      icon: PhosphorIconsRegular.magicWand,
+                      label: roomy ? AppStrings.previewAction : 'Preview',
+                      free: true,
+                      onTap: _busy ? null : _preview,
                     ),
-                    icon: const Icon(PhosphorIconsRegular.sparkle, size: 15),
-                    label: const Text(
-                      AppStrings.previewAction,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    _ComposerTool(
+                      key: const ValueKey('coach-button'),
+                      icon: PhosphorIconsRegular.sparkle,
+                      label: AppStrings.coachTitle,
+                      onTap: _busy ? null : _coach,
                     ),
-                  );
-                  final noteRow = Row(
-                    children: [
-                      const Icon(
-                        PhosphorIconsRegular.magicWand,
-                        size: 14,
-                        color: Brand.inkSoft,
-                      ),
-                      const SizedBox(width: 6),
-                      const Expanded(child: note),
-                      if (!stacked) preview,
-                    ],
-                  );
+                    _ComposerTool(
+                      key: const ValueKey('schedule-button'),
+                      icon: PhosphorIconsRegular.clock,
+                      label: 'Send later',
+                      onTap: _busy ? null : _schedule,
+                    ),
+                  ];
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 0, 4),
-                    child: stacked
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              noteRow,
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: preview,
-                              ),
-                            ],
-                          )
-                        : noteRow,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        // One line on every device: it scrolls sideways
+                        // on narrow phones instead of wrapping.
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final (i, t) in tools.indexed) ...[
+                                  if (i > 0) const SizedBox(width: 6),
+                                  t,
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (roomy) const SizedBox(width: 12),
+                        if (roomy)
+                          Text(
+                            'Rewritten for tone, then reviewed',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Brand.inkFaint,
+                            ),
+                          ),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -2044,72 +2223,6 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                 ),
                 const SizedBox(height: 8),
               ],
-
-              // Anonymous Checkbox & Anonymity Disclosure (Sits above input and send)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: _anonymous ? Brand.muted : Brand.canvas,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: _anonymous ? Brand.accent : Brand.border,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      onTap: _busy
-                          ? null
-                          : () => setState(() => _anonymous = !_anonymous),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: Checkbox(
-                              value: _anonymous,
-                              onChanged: _busy
-                                  ? null
-                                  : (value) => setState(
-                                      () => _anonymous = value ?? false,
-                                    ),
-                              activeColor: Brand.accent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            AppStrings.anonymousCheckbox,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Brand.ink,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.only(left: 28, top: 2, right: 4),
-                      child: Text(
-                        AppStrings.anonymousDisclosure,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Brand.inkSoft,
-                          height: 1.25,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
 
               if (_error != null)
                 Padding(
@@ -2147,7 +2260,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 1),
                         child: Icon(
                           Icons.spa_outlined,
@@ -2159,7 +2272,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                       Expanded(
                         child: Text(
                           '${_tone!.message} Preview AI wording can help.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             height: 1.35,
                             color: Brand.accentInk,
@@ -2177,16 +2290,9 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
+                        color: Brand.muted,
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: Brand.border),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A000000),
-                            blurRadius: 3,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -2240,6 +2346,22 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                             ),
                           ),
                           IconButton(
+                            key: const ValueKey('voice-button'),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 40,
+                            ),
+                            icon: const Icon(
+                              PhosphorIconsRegular.microphone,
+                              color: Color(0xFF8696A0),
+                              size: 21,
+                            ),
+                            tooltip: AppStrings.voiceTyping,
+                            onPressed: _busy ? null : _voiceType,
+                          ),
+                          IconButton(
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
@@ -2259,18 +2381,76 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                       ),
                     ),
                   ),
+                ],
+              ),
+              // The Stitch order (Run 132): the disclosure, then the
+              // "Anonymous message" checkbox immediately before Send.
+              Padding(
+                padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+                child: Text(
+                  AppStrings.anonymousDisclosure,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Brand.inkSoft,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _busy
+                          ? null
+                          : () => setState(() => _anonymous = !_anonymous),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Row(
+                          children: [
+                            Checkbox(
+                              value: _anonymous,
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(
+                                      () => _anonymous = value ?? false,
+                                    ),
+                              activeColor: Brand.accent,
+                              side: BorderSide(
+                                color: Brand.inkFaint,
+                                width: 1.5,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                            ),
+                            Flexible(
+                              child: Text(
+                                AppStrings.anonymousCheckbox,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Brand.ink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   PressScale(
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Brand.ink,
-                        foregroundColor: Colors.white,
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
+                        backgroundColor: Brand.accent,
+                        foregroundColor: Brand.onAccent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        elevation: 1,
+                        minimumSize: const Size(96, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        elevation: 0,
                       ),
                       onPressed: _busy
                           ? null
@@ -2281,12 +2461,12 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
                       child: AnimatedSwitcher(
                         duration: Motion.fast,
                         child: _busy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: Brand.onAccent,
                                 ),
                               )
                             : const Row(
@@ -2403,7 +2583,7 @@ class _PendingSubmission extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Brand.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Brand.border),
         boxShadow: const [
@@ -2420,7 +2600,7 @@ class _PendingSubmission extends StatelessWidget {
           children: [
             Container(
               width: 4,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Brand.accent,
                 borderRadius: BorderRadius.horizontal(
                   left: Radius.circular(12),
@@ -2438,7 +2618,7 @@ class _PendingSubmission extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Your submission  \u2022  ${_clock(item.createdAt)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: Brand.ink,
@@ -2456,7 +2636,7 @@ class _PendingSubmission extends StatelessWidget {
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: Brand.border),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               _SpinningIcon(
@@ -2487,7 +2667,7 @@ class _PendingSubmission extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Brand.border),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
@@ -2532,10 +2712,7 @@ class _PingDot extends StatelessWidget {
     return Container(
       width: 6,
       height: 6,
-      decoration: const BoxDecoration(
-        color: Brand.accent,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: Brand.accent, shape: BoxShape.circle),
     );
   }
 }
@@ -2577,7 +2754,7 @@ class _SessionBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
+        color: Brand.card.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: Brand.border),
         boxShadow: const [
@@ -2599,7 +2776,7 @@ class _SessionBanner extends StatelessWidget {
                   : 'Waiting for controller review · ${_clock(waitingSince!)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
                 color: Brand.ink,
@@ -2637,7 +2814,7 @@ class _BannerButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
+        color: Brand.card,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
@@ -2655,7 +2832,7 @@ class _BannerButton extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: Brand.ink,
@@ -2690,15 +2867,11 @@ class _SenderMark extends StatelessWidget {
         border: Border.all(color: anonymous ? Brand.border : Brand.accent),
       ),
       child: anonymous
-          ? const Icon(
-              Icons.visibility_off_outlined,
-              size: 14,
-              color: Brand.ink,
-            )
+          ? Icon(Icons.visibility_off_outlined, size: 14, color: Brand.ink)
           : Text(
               _initials(name),
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: Brand.onAccent,
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -2721,7 +2894,7 @@ class _ShieldedChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: Brand.border),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(PhosphorIconsRegular.lockSimple, size: 10, color: Brand.ink),
@@ -2867,7 +3040,7 @@ class DateDivider extends StatelessWidget {
           ),
           child: Text(
             dayLabel(date),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: Brand.inkSoft,
@@ -2885,7 +3058,7 @@ class _NewMessagesDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       key: ValueKey('new-messages-divider'),
       padding: EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -2957,7 +3130,7 @@ class _SwipeToReplyState extends State<SwipeToReply> {
               padding: const EdgeInsets.only(left: 6),
               child: Opacity(
                 opacity: (_dx / _trigger).clamp(0, 1).toDouble(),
-                child: const Icon(
+                child: Icon(
                   PhosphorIconsRegular.arrowBendUpLeft,
                   size: 20,
                   color: Brand.inkSoft,
@@ -2985,4 +3158,65 @@ bool continuesRun(PublishedMessage previous, PublishedMessage next) {
   if (!sameDay(previous.publishedAt, next.publishedAt)) return false;
   return next.publishedAt.difference(previous.publishedAt).abs() <
       const Duration(minutes: 5);
+}
+
+/// A small pill button under the composer note (writing coach, send later).
+/// Premium tools show a gold crown to members without Premium.
+class _ComposerTool extends ConsumerWidget {
+  const _ComposerTool({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.free = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  /// Free tools never show the Premium crown.
+  final bool free;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final premium = free || ref.watch(isPremiumProvider);
+    return Material(
+      color: Brand.soft,
+      shape: StadiumBorder(side: BorderSide(color: Brand.border)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 34),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: Brand.ink),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Brand.ink,
+                  ),
+                ),
+                if (!premium) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    PhosphorIconsFill.crown,
+                    size: 12,
+                    color: Color(0xFFC9A227),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -51,7 +51,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
           shaderCallback: (rect) => LinearGradient(
             begin: Alignment(t - 1, -0.3),
             end: Alignment(t + 1, 0.3),
-            colors: const [Brand.muted, Color(0xFFFFFFFF), Brand.muted],
+            colors: [Brand.muted, Brand.card, Brand.muted],
             stops: const [0.35, 0.5, 0.65],
           ).createShader(rect),
           child: child,
@@ -147,6 +147,73 @@ class _SkeletonCard extends StatelessWidget {
             child: const SkeletonBox(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Placeholder cards for a part of a page that already scrolls (Run 156):
+/// a plain column, so it can sit inside a ListView.
+class SkeletonCards extends StatelessWidget {
+  const SkeletonCards({this.count = 3, super.key});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: AppStrings.loading,
+      child: Shimmer(
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _SkeletonCard(wide: i.isEven),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A profile-shaped placeholder: cover, photo, name and a few lines.
+class SkeletonProfile extends StatelessWidget {
+  const SkeletonProfile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final hPad = pageHPad(MediaQuery.sizeOf(context).width);
+    return Semantics(
+      label: AppStrings.loading,
+      child: Shimmer(
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 16),
+          children: const [
+            SkeletonBox(height: 120, radius: 16),
+            SizedBox(height: 14),
+            SkeletonBox(width: 76, height: 76, radius: 38),
+            SizedBox(height: 14),
+            SkeletonBox(width: 180, height: 18),
+            SizedBox(height: 8),
+            SkeletonBox(width: 120, height: 11),
+            SizedBox(height: 16),
+            Row(
+              children: [
+                SkeletonBox(width: 60, height: 11),
+                SizedBox(width: 18),
+                SkeletonBox(width: 60, height: 11),
+                SizedBox(width: 18),
+                SkeletonBox(width: 90, height: 11),
+              ],
+            ),
+            SizedBox(height: 24),
+            SkeletonBox(height: 11),
+            SizedBox(height: 8),
+            SkeletonBox(width: 240, height: 11),
+          ],
+        ),
       ),
     );
   }

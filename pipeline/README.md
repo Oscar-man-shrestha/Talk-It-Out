@@ -70,7 +70,7 @@ gitignored). All variables:
 | `MODEL_TEMPERATURE` | `0.2` | Generation temperature |
 | `MODEL_MAX_TOKENS` | `1024` | Generation cap |
 | `MODEL_REQUEST_TIMEOUT_SECONDS` | `120` | Must be shorter than the lease so failures are reported in time |
-| `PIPELINE_VERSION` | `talkitout-pipeline 0.6.0` | Sent as `pipeline_version`; bump when the model or prompt changes |
+| `PIPELINE_VERSION` | `talkitout-pipeline 0.7.0` | Sent as `pipeline_version`; bump when the model or prompt changes |
 | `PIPELINE_LOG_LEVEL` | `INFO` | Logging level |
 
 The adapter is replaceable: any object with
@@ -391,6 +391,35 @@ Since 0.5.0:
 
 `scripts/compare_models.py` runs 18 synthetic messages (6 held out from
 the prompt work) and flags softened, echoed and lost-detail rewrites.
+
+### Neural scoring (Run 156, pipeline 0.7.0)
+
+When the multilingual sentence encoder is on the machine
+(`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` in the
+Hugging Face cache; run by `talkitout_pipeline/neural.py` in plain NumPy,
+no PyTorch), both scores also use the cosine similarity of sentence
+embeddings, and `pipeline_version` ends in `+neural`:
+
+- **`intent_preservation_score`**: the heuristic above, minus up to **0.4**
+  as the rewrite's meaning drifts from the original: no deduction at
+  cosine ≥ 0.6, the full 0.4 at cosine ≤ 0.3, linear in between.
+- **`relevance_score`**: the larger of the word overlap above and the
+  similarity between the rewrite and "A team discussion about
+  <agenda>.", mapped linearly from cosine 0.12 (0) to 0.40 (1). The same
+  0.50 / 0.15 thresholds give the label. Still advisory only.
+- **Validation**: a rewrite whose cosine with the original is below 0.3
+  is refused with `intent_not_preserved` and gets one corrected try
+  ("keep the same point, complaint and request"); originals with
+  abusive wording, or under 5 words, are exempt.
+
+Calibration (Run 156, real sentences): faithful, softened rewrites scored
+0.49–0.86 against their originals; rewrites that erased the complaint
+scored 0.09–0.28. On-topic messages scored 0.2–0.5 against short
+agendas, off-topic ones −0.1–0.19. Same inputs and the same model give
+the same scores. Without the encoder (CI, or `TALKITOUT_NEURAL=0`) the
+scores are exactly the heuristics. Check the NumPy network against
+PyTorch with `scripts/check_neural_models.py` (largest difference about
+1e-7).
 
 ## Limits status (do not finalize)
 

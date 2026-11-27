@@ -77,13 +77,13 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
                   Container(
                     width: 72,
                     height: 72,
-                    decoration: const BoxDecoration(
-                      color: Brand.ink,
+                    decoration: BoxDecoration(
+                      color: Brand.accent,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.groups_2,
-                      color: Colors.white,
+                      color: Brand.onAccent,
                       size: 34,
                     ),
                   ),
@@ -91,16 +91,13 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
                   if (p.invitedBy != null)
                     Text(
                       '${p.invitedBy} invited you to',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Brand.inkSoft,
-                      ),
+                      style: TextStyle(fontSize: 14, color: Brand.inkSoft),
                     ),
                   const SizedBox(height: 4),
                   Text(
                     p.agenda,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: Brand.ink,
@@ -111,7 +108,7 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
                     p.memberCount == 1
                         ? '1 member'
                         : '${p.memberCount} members',
-                    style: const TextStyle(fontSize: 13, color: Brand.inkSoft),
+                    style: TextStyle(fontSize: 13, color: Brand.inkSoft),
                   ),
                   const SizedBox(height: 18),
                   Container(
@@ -156,7 +153,7 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
                         ? () => context.go('/groups/${p.groupId}')
                         : () => _join(p),
                     style: FilledButton.styleFrom(
-                      backgroundColor: Brand.ink,
+                      backgroundColor: Brand.accent,
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -196,7 +193,7 @@ class _Point extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.35,
                 color: Brand.accentInk,
@@ -219,15 +216,15 @@ class _Invalid extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.link_off, size: 42, color: Brand.inkFaint),
+        Icon(Icons.link_off, size: 42, color: Brand.inkFaint),
         const SizedBox(height: 12),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 15, color: Brand.ink),
+          style: TextStyle(fontSize: 15, color: Brand.ink),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Ask the person who sent it for a new link.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: Brand.inkSoft),

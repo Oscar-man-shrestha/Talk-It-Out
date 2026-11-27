@@ -1,0 +1,71 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "backend",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "backend-maillog",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "MAIL_TRANSPORT=log",
+        "npm",
+        "--prefix",
+        "backend",
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "web-live",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "52001",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "build/web-live"
+      ],
+      "port": 52001
+    },
+    {
+      "name": "web-mock",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "52000",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "build/web-mock"
+      ],
+      "port": 52000
+    },
+    {
+      "name": "web-live-2",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "52000",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "build/web-live"
+      ],
+      "port": 52000
+    }
+  ]
+}

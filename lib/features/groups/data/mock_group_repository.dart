@@ -277,8 +277,12 @@ class MockGroupRepository implements GroupRepository {
     return null;
   }
 
-  final Map<String, ({String groupId, String text, bool anonymous})> _previews =
-      {};
+  final Map<
+    String,
+    ({String groupId, String text, bool anonymous, String? tone})
+  >
+  _previews = {};
+  var _nextPreview = 1;
 
   @override
   Future<MessageHistoryPage> listMessagesBefore(
@@ -328,14 +332,22 @@ class MockGroupRepository implements GroupRepository {
     String groupId, {
     required String text,
     required bool isAnonymous,
+    String? tone,
   }) {
     return runMock(_controls, () {
       _requireGroup(groupId);
-      final id = 'pv${_previews.length + 1}';
+      if (tone != null && isAnonymous) {
+        throw const RepositoryException(
+          code: 'tone_anonymous',
+          message: AppStrings.coachAnonymous,
+        );
+      }
+      final id = 'pv${_nextPreview++}';
       _previews[id] = (
         groupId: groupId,
         text: text.trim(),
         anonymous: isAnonymous,
+        tone: tone,
       );
       return id;
     });
@@ -354,7 +366,7 @@ class MockGroupRepository implements GroupRepository {
       return (
         ready: true,
         failed: false,
-        rewrittenText: demoRewrite(p.text),
+        rewrittenText: demoToned(demoRewrite(p.text), p.tone),
         failureCode: null,
       );
     });

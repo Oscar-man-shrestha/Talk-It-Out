@@ -36,13 +36,9 @@ class PinnedBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(
-              PhosphorIconsFill.pushPin,
-              size: 15,
-              color: Brand.accentInk,
-            ),
+            Icon(PhosphorIconsFill.pushPin, size: 15, color: Brand.accentInk),
             const SizedBox(width: 8),
-            const Text(
+            Text(
               '${AppStrings.pinned}: ',
               style: TextStyle(
                 fontSize: 12,
@@ -55,7 +51,7 @@ class PinnedBar extends StatelessWidget {
                 message.text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Brand.accentInk),
+                style: TextStyle(fontSize: 12, color: Brand.accentInk),
               ),
             ),
           ],
@@ -113,13 +109,13 @@ class _PollCardState extends ConsumerState<PollCard> {
   @override
   Widget build(BuildContext context) {
     final poll = widget.poll;
-    final ink = widget.onDark ? Colors.white : Brand.ink;
+    final ink = widget.onDark ? Brand.card : Brand.ink;
     final soft = widget.onDark ? Brand.accentBorder : Brand.inkSoft;
     final track = widget.onDark
-        ? Colors.white.withValues(alpha: 0.18)
+        ? Brand.card.withValues(alpha: 0.18)
         : Brand.muted;
     final fill = widget.onDark
-        ? Colors.white.withValues(alpha: 0.42)
+        ? Brand.card.withValues(alpha: 0.42)
         : Brand.accentBorder;
     return Column(
       key: ValueKey('poll-${poll.id}'),
@@ -305,7 +301,7 @@ class _CreatePollDialogState extends ConsumerState<_CreatePollDialog> {
                     label: const Text(AppStrings.addOption),
                   ),
                 ),
-              const Text(
+              Text(
                 AppStrings.pollVotesPrivate,
                 style: TextStyle(fontSize: 12, color: Brand.inkSoft),
               ),
@@ -434,9 +430,9 @@ class _ChatSearchSheetState extends ConsumerState<ChatSearchSheet> {
             ),
             const SizedBox(height: 10),
             if (_error != null)
-              Text(_error!, style: const TextStyle(color: Brand.inkSoft)),
+              Text(_error!, style: TextStyle(color: Brand.inkSoft)),
             if (results != null && results.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
                   AppStrings.searchNone,
@@ -448,7 +444,7 @@ class _ChatSearchSheetState extends ConsumerState<ChatSearchSheet> {
                 child: ListView.separated(
                   itemCount: results.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: Brand.border),
+                      Divider(height: 1, color: Brand.border),
                   itemBuilder: (_, i) {
                     final m = results[i];
                     return ListTile(
@@ -583,7 +579,7 @@ class _PreviewSheetState extends ConsumerState<_PreviewSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(PhosphorIconsRegular.sparkle, size: 18, color: Brand.ink),
               SizedBox(width: 8),
@@ -607,9 +603,9 @@ class _PreviewSheetState extends ConsumerState<_PreviewSheet> {
               border: Border.all(color: Brand.accentBorder),
             ),
             child: _error != null
-                ? Text(_error!, style: const TextStyle(color: Brand.inkSoft))
+                ? Text(_error!, style: TextStyle(color: Brand.inkSoft))
                 : !done
-                ? const Row(
+                ? Row(
                     children: [
                       SizedBox(
                         width: 16,
@@ -629,7 +625,7 @@ class _PreviewSheetState extends ConsumerState<_PreviewSheet> {
                               '${AppStrings.rewriteReason(p.failureCode)}'
                         : (p.rewrittenText ?? ''),
                     key: const ValueKey('preview-text'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14.5,
                       height: 1.45,
                       color: Brand.accentInk,
@@ -637,7 +633,7 @@ class _PreviewSheetState extends ConsumerState<_PreviewSheet> {
                   ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             AppStrings.previewNote,
             style: TextStyle(fontSize: 12, color: Brand.inkSoft),
           ),

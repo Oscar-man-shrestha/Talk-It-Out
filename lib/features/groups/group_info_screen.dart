@@ -94,14 +94,14 @@ class GroupInfoScreen extends ConsumerWidget {
                   width: 76,
                   height: 76,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Brand.ink,
+                  decoration: BoxDecoration(
+                    color: Brand.accent,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
                     _initials(g.agenda),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Brand.onAccent,
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                     ),
@@ -112,7 +112,7 @@ class GroupInfoScreen extends ConsumerWidget {
               Text(
                 g.agenda,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w800,
                   color: Brand.ink,
@@ -123,7 +123,7 @@ class GroupInfoScreen extends ConsumerWidget {
                 '${count == 1 ? '1 member' : '$count members'} · Created ${_date(g.createdAt)}'
                 '${controller ? ' · You are the controller' : ''}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12.5, color: Brand.inkSoft),
+                style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
               ),
               const SizedBox(height: 18),
               _Section(
@@ -249,7 +249,7 @@ class GroupInfoScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Anonymous messages are hidden from the group but visible to the controller.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Brand.inkSoft),
@@ -295,10 +295,10 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: Brand.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Brand.border),
+        side: BorderSide(color: Brand.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -333,7 +333,7 @@ class _Section extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: Brand.ink,
@@ -402,7 +402,7 @@ class _SwitchRow extends StatelessWidget {
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(fontSize: 12, color: Brand.inkSoft),
+                  style: TextStyle(fontSize: 12, color: Brand.inkSoft),
                 ),
               ],
             ),
@@ -444,10 +444,10 @@ class _LinkRow extends StatelessWidget {
             if (trailing != null)
               Text(
                 trailing!,
-                style: const TextStyle(fontSize: 13, color: Brand.inkSoft),
+                style: TextStyle(fontSize: 13, color: Brand.inkSoft),
               ),
             const SizedBox(width: 4),
-            const Icon(PhosphorIconsRegular.caretRight, color: Brand.inkSoft),
+            Icon(PhosphorIconsRegular.caretRight, color: Brand.inkSoft),
           ],
         ),
       ),

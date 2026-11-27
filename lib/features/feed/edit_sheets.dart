@@ -107,14 +107,14 @@ class _EditSheetState<T> extends State<_EditSheet<T>> {
             children: [
               Text(
                 widget.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: Brand.ink,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Edits are marked as edited so readers know it changed.',
                 style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
               ),
@@ -148,7 +148,9 @@ class _EditSheetState<T> extends State<_EditSheet<T>> {
                     child: FilledButton(
                       key: const ValueKey('edit-save'),
                       onPressed: _save,
-                      style: FilledButton.styleFrom(backgroundColor: Brand.ink),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Brand.accent,
+                      ),
                       child: const Text('Save'),
                     ),
                   ),

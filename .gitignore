@@ -49,3 +49,6 @@ app.*.map.json
 
 # Docker Compose stack settings hold secrets (template: .env.stack.example)
 /.env
+
+# Local end-to-end test logins (Run 155); never commit.
+.claude/*.local.json

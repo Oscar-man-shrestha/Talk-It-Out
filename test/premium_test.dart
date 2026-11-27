@@ -154,6 +154,41 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('free beta: start once, then Premium shows its end date', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(overrides: _mockOverrides(), child: const TalkItOutApp()),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TalkItOutApp)),
+    );
+    container.read(routerProvider).go('/premium');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('premium-beta')), findsOneWidget);
+    expect(find.text(AppStrings.premiumBetaBody(30)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('premium-beta-start')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('premium-active')), findsOneWidget);
+    expect(find.textContaining('Free beta until'), findsOneWidget);
+    expect(find.byKey(const ValueKey('premium-beta')), findsNothing);
+    final ent = await container.read(billingRepositoryProvider).entitlements();
+    expect(ent.provider, 'beta');
+    expect(ent.willRenew, isFalse);
+    // Once per account.
+    expect(
+      () => container.read(billingRepositoryProvider).startBeta(),
+      throwsA(anything),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Insights without Premium show the teaser', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

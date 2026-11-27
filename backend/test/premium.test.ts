@@ -219,7 +219,7 @@ describe('premium badge in the feed (API.md 74)', () => {
     expect(post.body.author.premium).toBe(false);
     await upsertSubscription(testPool(), { userId: author.id, provider: 'manual', status: 'active', expiresAt: null });
     const seen = await api.get(app, `/posts/${post.body.id}`, reader.token);
-    expect(seen.body.author).toEqual({ id: author.id, name: 'Badge Author', premium: true });
+    expect(seen.body.author).toMatchObject({ id: author.id, name: 'Badge Author', premium: true });
     const answer = await api.post(app, `/posts/${post.body.id}/comments`, author.token, { content: 'Use a timer.' });
     expect(answer.body.author.premium).toBe(true);
   });

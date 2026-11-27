@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/core/realtime/realtime_client.dart';
+import 'package:talk_it_out/features/feed/feed_providers.dart';
 import 'package:talk_it_out/features/discovery/data/discovery_models.dart';
 
 /// The signed-in person's feed interests (`API.md` 54).
@@ -9,8 +10,10 @@ class InterestsNotifier extends AsyncNotifier<InterestState> {
   Future<InterestState> build() =>
       ref.watch(discoveryRepositoryProvider).getInterests();
 
-  Future<void> save(List<String> picked) async {
-    await ref.read(discoveryRepositoryProvider).setInterests(picked);
+  Future<void> save(List<String> picked, {List<String>? custom}) async {
+    await ref
+        .read(discoveryRepositoryProvider)
+        .setInterests(picked, custom: custom);
     final current = state.value;
     state = AsyncData(
       InterestState(
@@ -18,6 +21,7 @@ class InterestsNotifier extends AsyncNotifier<InterestState> {
         chosen: true,
         available: current?.available ?? const [],
         personalized: current?.personalized ?? true,
+        custom: custom ?? current?.custom ?? const [],
       ),
     );
     ref.invalidate(forYouProvider);
@@ -35,6 +39,7 @@ class InterestsNotifier extends AsyncNotifier<InterestState> {
           chosen: current.chosen,
           available: current.available,
           personalized: on,
+          custom: current.custom,
         ),
       );
     }
@@ -56,7 +61,9 @@ class ForYouNotifier extends AsyncNotifier<List<RankedPost>> {
       (e) => e.type == 'feed',
       refresh: ref.invalidateSelf,
     );
-    final page = await ref.watch(discoveryRepositoryProvider).forYou(limit: 50);
+    final page = await ref
+        .watch(discoveryRepositoryProvider)
+        .forYou(limit: 50, kind: ref.watch(postKindFilterProvider));
     return page.items;
   }
 
@@ -82,6 +89,17 @@ final forYouProvider = AsyncNotifierProvider<ForYouNotifier, List<RankedPost>>(
 
 /// The interest picker opens by itself once per app run for people who
 /// have never seen it.
+/// What the feed talks about this week (Run 156). Optional: an error
+/// just hides the strip.
+final trendingProvider = FutureProvider.autoDispose<Trending>(
+  (ref) => ref.watch(discoveryRepositoryProvider).trending(),
+);
+
+/// Who helped most this week (Run 156). Optional: an error hides it.
+final topHelpersProvider = FutureProvider.autoDispose<List<TopHelper>>(
+  (ref) => ref.watch(discoveryRepositoryProvider).topHelpers(),
+);
+
 final interestPromptShownProvider = NotifierProvider<_Flag, bool>(_Flag.new);
 
 class _Flag extends Notifier<bool> {

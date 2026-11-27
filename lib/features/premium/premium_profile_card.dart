@@ -42,8 +42,8 @@ class PremiumProfileCard extends ConsumerWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     color: premium
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.12),
+                        ? Brand.card
+                        : Brand.card.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -51,7 +51,7 @@ class PremiumProfileCard extends ConsumerWidget {
                         ? PhosphorIconsFill.sealCheck
                         : PhosphorIconsFill.crown,
                     size: 21,
-                    color: premium ? Brand.accentInk : Colors.white,
+                    color: premium ? Brand.accentInk : Brand.onAccent,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -66,7 +66,7 @@ class PremiumProfileCard extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
-                          color: premium ? Brand.accentInk : Colors.white,
+                          color: premium ? Brand.accentInk : Brand.onAccent,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -77,7 +77,7 @@ class PremiumProfileCard extends ConsumerWidget {
                           height: 1.35,
                           color: premium
                               ? Brand.accentInk
-                              : Colors.white.withValues(alpha: 0.75),
+                              : Brand.onAccent.withValues(alpha: 0.75),
                         ),
                       ),
                     ],
@@ -86,7 +86,7 @@ class PremiumProfileCard extends ConsumerWidget {
                 Icon(
                   PhosphorIconsRegular.caretRight,
                   size: 18,
-                  color: premium ? Brand.accentInk : Colors.white,
+                  color: premium ? Brand.accentInk : Brand.onAccent,
                 ),
               ],
             ),
@@ -125,7 +125,7 @@ class PremiumToolsCard extends ConsumerWidget {
       ),
       title: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w600,
           color: Brand.ink,
@@ -133,10 +133,7 @@ class PremiumToolsCard extends ConsumerWidget {
       ),
       subtitle: hint == null
           ? null
-          : Text(
-              hint,
-              style: const TextStyle(fontSize: 12.5, color: Brand.inkSoft),
-            ),
+          : Text(hint, style: TextStyle(fontSize: 12.5, color: Brand.inkSoft)),
       trailing: Icon(
         premium ? PhosphorIconsRegular.caretRight : PhosphorIconsFill.crown,
         size: 18,
@@ -145,14 +142,38 @@ class PremiumToolsCard extends ConsumerWidget {
       onTap: () => context.push(premium ? route : '/premium'),
     );
     return Material(
-      color: Colors.white,
+      color: Brand.card,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Brand.border),
+        side: BorderSide(color: Brand.border),
       ),
       child: Column(
         children: [
+          row(
+            'tool-digest',
+            PhosphorIconsRegular.newspaperClipping,
+            AppStrings.digestTitle,
+            '/digest',
+            'Everything new across your groups',
+          ),
+          const Divider(height: 1, indent: 68),
+          row(
+            'tool-voice',
+            PhosphorIconsRegular.chartLineUp,
+            AppStrings.voiceTitle,
+            '/voice',
+            'How your messages land',
+          ),
+          const Divider(height: 1, indent: 68),
+          row(
+            'tool-later',
+            PhosphorIconsRegular.clock,
+            'Scheduled & reminders',
+            '/later',
+            'Send later and reminders',
+          ),
+          const Divider(height: 1, indent: 68),
           row(
             'tool-chat-theme',
             PhosphorIconsRegular.sparkle,
@@ -167,6 +188,30 @@ class PremiumToolsCard extends ConsumerWidget {
             AppStrings.starredTitle,
             '/starred',
             'Messages you saved to find later',
+          ),
+          const Divider(height: 1, indent: 68),
+          row(
+            'tool-stickers',
+            PhosphorIconsRegular.sticker,
+            'Sticker packs',
+            '/stickers',
+            '18 die-cut stickers for your answers',
+          ),
+          const Divider(height: 1, indent: 68),
+          row(
+            'tool-views',
+            PhosphorIconsRegular.eye,
+            'Who viewed your profile',
+            '/profile-views',
+            'See who checked you out in 30 days',
+          ),
+          const Divider(height: 1, indent: 68),
+          row(
+            'tool-labs',
+            PhosphorIconsRegular.flask,
+            'Premium Labs',
+            '/labs',
+            'Early access and vote on new features',
           ),
         ],
       ),

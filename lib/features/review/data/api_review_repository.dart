@@ -64,6 +64,17 @@ class ApiReviewRepository implements ReviewRepository {
   }
 
   @override
+  Future<int> acceptAll(String groupId) {
+    return guardApi(() async {
+      final response = await _dio.post(
+        Endpoints.acceptAll,
+        data: {'group_id': groupId},
+      );
+      return (asJsonMap(response.data)['accepted'] as num?)?.toInt() ?? 0;
+    });
+  }
+
+  @override
   Future<RejectResult> reject(String messageId) {
     return guardApi(() async {
       final response = await _dio.post(Endpoints.rejectMessage(messageId));

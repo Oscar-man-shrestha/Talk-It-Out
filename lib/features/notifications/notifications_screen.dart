@@ -16,12 +16,12 @@ import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/core/ui/large_title_header.dart';
 
 // Stitch Monochrome Precision tokens
-const _kPrimary = Brand.accent;
-const _kSurface = Brand.card;
-const _kBorderSubtle = Brand.border;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -66,6 +66,18 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
   }
 
+  /// Opens a bundle's target and marks every notification in it read.
+  void _openBundle(NotificationBundle bundle) {
+    for (final other in bundle.items.skip(1)) {
+      if (other.isUnread) {
+        _guard(
+          () => ref.read(notificationsProvider.notifier).markRead(other.id),
+        );
+      }
+    }
+    _open(bundle.lead);
+  }
+
   void _open(AppNotification item) {
     _guard(() => ref.read(notificationsProvider.notifier).markRead(item.id));
     switch (item.type) {
@@ -87,6 +99,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         if (item.group case final g?) context.go('/groups/${g.id}');
       case NotificationType.memberJoined:
         if (item.group case final g?) context.push('/groups/${g.id}/members');
+      case NotificationType.reminder:
+        if (item.group case final g?) context.go('/groups/${g.id}');
+      case NotificationType.scheduledSent:
+        if (item.group case final g?) context.go('/groups/${g.id}/mine');
       case NotificationType.unknown:
         break;
     }
@@ -118,12 +134,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     ref.read(notificationsProvider.notifier).markAllRead,
                   ),
             style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
+              foregroundColor: Brand.ink,
               disabledForegroundColor: HeroInk.inkSoft,
               backgroundColor: HeroInk.fill,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              minimumSize: const Size(0, 36),
-              shape: const StadiumBorder(side: BorderSide(color: HeroInk.line)),
+              minimumSize: const Size(0, HeaderIconButton.size),
+              shape: StadiumBorder(side: BorderSide(color: HeroInk.line)),
             ),
             icon: const Icon(PhosphorIconsRegular.checks, size: 15),
             label: const Text(
@@ -202,13 +218,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   ],
                 ),
               ),
-            for (final (i, item) in visible.indexed) ...[
+            for (final (i, bundle) in bundleNotifications(visible).indexed) ...[
               Reveal(
                 index: i,
                 child: PressScale(
                   child: _NotificationCard(
-                    item: item,
-                    onOpen: () => _open(item),
+                    item: bundle.lead,
+                    text: bundleText(bundle),
+                    unread: bundle.isUnread,
+                    count: bundle.count,
+                    onOpen: () => _openBundle(bundle),
                   ),
                 ),
               ),
@@ -217,7 +236,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             const SizedBox(height: 4),
 
             // Bottom caught-up state
-            const Center(
+            Center(
               child: Column(
                 children: [
                   Icon(
@@ -254,14 +273,14 @@ class _AlertChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: active ? _kPrimary : _kSurface,
+      color: active ? _kPrimary : Brand.soft,
       borderRadius: BorderRadius.circular(999),
-      elevation: active ? 1 : 0,
+      elevation: 0,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6.5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: active ? _kPrimary : _kBorderSubtle),
@@ -269,39 +288,13 @@ class _AlertChip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: active ? Colors.white : _kTextSecondary,
+              color: active ? Brand.onAccent : _kTextPrimary,
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _StitchAlertContainer extends StatelessWidget {
-  const _StitchAlertContainer({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _kBorderSubtle),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: child,
     );
   }
 }
@@ -311,141 +304,232 @@ class _StitchAlertContainer extends StatelessWidget {
 /// It says only what happened and in which group: never message text, a
 /// rewrite, or a rejection reason.
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({required this.item, required this.onOpen});
+  const _NotificationCard({
+    required this.item,
+    required this.onOpen,
+    this.text,
+    this.unread,
+    this.count = 1,
+  });
 
   final AppNotification item;
   final VoidCallback onOpen;
+
+  /// Bundles (Run 156): the combined text, unread state and size.
+  final String? text;
+  final bool? unread;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final (icon, label, action) = switch (item.type) {
       NotificationType.messagePendingReview => (
         Icons.rate_review_outlined,
-        'REVIEW REQUESTED',
+        'Review requested',
         AppStrings.openReview,
       ),
       NotificationType.messageRejected => (
         Icons.cancel_outlined,
-        'SUBMISSION REJECTED',
+        'Not approved',
         AppStrings.openMyMessages,
       ),
       NotificationType.groupInvitation => (
         PhosphorIconsRegular.userPlus,
-        'GROUP INVITATION',
+        'Group invitation',
         'Accept or decline',
       ),
       NotificationType.mentioned => (
         PhosphorIconsRegular.at,
-        'MENTIONED',
+        'Mentioned',
         'Open the chat',
       ),
       NotificationType.questionAnswered => (
         PhosphorIconsRegular.chatsCircle,
-        'NEW ANSWER',
+        'New answer',
         'Read the answer',
       ),
       NotificationType.answerBest => (
         PhosphorIconsRegular.crown,
-        'BEST ANSWER',
+        'Best answer',
         'See your answer',
       ),
       NotificationType.messagePublished => (
         PhosphorIconsRegular.checkCircle,
-        'PUBLISHED',
+        'Published',
         'Open the chat',
       ),
       NotificationType.memberJoined => (
         PhosphorIconsRegular.userPlus,
-        'NEW MEMBER',
+        'New member',
         'See members',
       ),
       NotificationType.questionLiked => (
         Icons.favorite_border,
-        'NEW LIKES',
+        'New likes',
         'See your question',
+      ),
+      NotificationType.reminder => (
+        PhosphorIconsRegular.bell,
+        'Reminder',
+        'Open the chat',
+      ),
+      NotificationType.scheduledSent => (
+        PhosphorIconsRegular.paperPlaneRight,
+        'Scheduled message sent',
+        AppStrings.openMyMessages,
       ),
       NotificationType.unknown => (
         Icons.notifications_none,
-        'NOTIFICATION',
+        'Notification',
         null,
       ),
     };
-    final unread = item.isUnread;
-    final tone = unread ? _kTextPrimary : _kTextSecondary;
+    final unread = this.unread ?? item.isUnread;
+    // Tinted disc per kind, as in the Stitch alerts export (Run 132).
+    final (discBg, discFg) = switch (item.type) {
+      NotificationType.messagePublished => (
+        const Color(0xFFDCFCE7),
+        const Color(0xFF14532D),
+      ),
+      NotificationType.messageRejected => (
+        Brand.dangerSoft,
+        const Color(0xFF7F1D1D),
+      ),
+      NotificationType.messagePendingReview => (
+        Brand.goldSoft,
+        const Color(0xFF78350F),
+      ),
+      NotificationType.answerBest => (Brand.goldSoft, Brand.goldInk),
+      _ => (_kPrimary, Brand.card),
+    };
 
-    return InkWell(
-      onTap: action == null ? null : onOpen,
-      borderRadius: BorderRadius.circular(12),
-      child: _StitchAlertContainer(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (unread) ...[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: _kPrimary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Icon(icon, size: 15, color: unread ? _kPrimary : tone),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: tone,
-                    ),
-                  ),
+    return Material(
+      color: unread ? Brand.soft : _kSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: _kBorderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: action == null ? null : onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: discBg,
+                  shape: BoxShape.circle,
                 ),
-                Text(
-                  relativeTime(item.createdAt),
-                  style: const TextStyle(fontSize: 11, color: _kTextTertiary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              notificationText(item),
-              style: TextStyle(fontSize: 12.5, height: 1.45, color: tone),
-            ),
-            if (action != null) ...[
-              const SizedBox(height: 10),
-              const Divider(height: 1, color: _kBorderSubtle),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Icon(icon, size: 19, color: discFg),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.4,
+                              color: _kTextTertiary,
+                            ),
+                          ),
+                        ),
+                        if (count > 1) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            key: const ValueKey('notification-count'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Brand.accent,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: Brand.onAccent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
                     Text(
-                      action,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                      text ?? notificationText(item),
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 22 / 15,
                         color: _kTextPrimary,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      PhosphorIconsRegular.arrowRight,
-                      size: 14,
-                      color: _kTextPrimary,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          relativeTime(item.createdAt),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: _kTextSecondary,
+                          ),
+                        ),
+                        if (action != null) ...[
+                          const SizedBox(width: 12),
+                          // All the free space (a Spacer would take half).
+                          Expanded(
+                            child: Text(
+                              action,
+                              textAlign: TextAlign.end,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: _kTextPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 13,
+                            color: _kTextPrimary,
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
+              if (unread) ...[
+                const SizedBox(width: 8),
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: _kPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

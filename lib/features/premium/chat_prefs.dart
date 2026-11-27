@@ -18,16 +18,19 @@ final chatPrefsStorageProvider = Provider<FlutterSecureStorage?>(
 
 /// Bubble colours for your own messages.
 enum BubbleAccent {
-  ink('Ink', [Color(0xFF2B2B30), Brand.ink]),
-  ocean('Ocean', [Color(0xFF2563EB), Color(0xFF1E3A8A)]),
+  // The default follows the theme: black in light mode, cream in dark.
+  ink('Ink', null),
+  ocean('Sand', [Color(0xFFB8A27A), Color(0xFF7D6A47)]),
   forest('Forest', [Color(0xFF16A34A), Color(0xFF14532D)]),
   plum('Plum', [Color(0xFF9333EA), Color(0xFF581C87)]),
   sunset('Sunset', [Color(0xFFF97316), Color(0xFF9A3412)]),
   rose('Rose', [Color(0xFFE11D48), Color(0xFF9F1239)]);
 
-  const BubbleAccent(this.label, this.colors);
+  const BubbleAccent(this.label, this._colors);
   final String label;
-  final List<Color> colors;
+  final List<Color>? _colors;
+
+  List<Color> get colors => _colors ?? Brand.bubbleGradient;
 }
 
 /// Chat backgrounds.

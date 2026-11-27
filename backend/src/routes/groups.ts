@@ -7,6 +7,8 @@ import { RequireAuth } from '../middleware/auth';
 import { uniqueConstraint, withTransaction } from '../db';
 import { blockedEitherWay } from '../blocks';
 import { notifyMentions } from '../mentions';
+import { isPremium } from '../premium';
+import { safetyGate } from '../safetyGate';
 
 const createGroupSchema = z.object({
   agenda: z
@@ -52,6 +54,9 @@ const sendMessageSchema = z.object({
   attachment_id: attachmentId,
   reply_to_id: uuidRef('That message can no longer be replied to.'),
 });
+
+/** Writing coach tones (Premium, named drafts only). */
+export const REWRITE_TONES = ['professional', 'direct', 'socratic', 'empathetic'] as const;
 
 const sendPreviewSchema = z.object({
   is_anonymous: z.boolean().default(false),
@@ -323,6 +328,9 @@ export function createGroupsRouter(
       `Messages must be at most ${maxInputChars} characters.`,
     ),
   });
+  const previewSchema = submitSchema.extend({
+    tone: z.enum(REWRITE_TONES).optional(),
+  });
 
   router.post('/', async (req, res) => {
     const body = parseWith(createGroupSchema, req.body);
@@ -547,6 +555,7 @@ export function createGroupsRouter(
       throw forbidden('Controllers review messages instead of sending them.');
     }
     const body = parseWith(submitSchema, req.body);
+    await safetyGate(pool, req.user!.id, 'message', body.text);
 
     const result = await withTransaction(pool, async (client) => {
       const attachment = await claimAttachment(client, body.attachment_id, groupId, req.user!.id);
@@ -653,18 +662,36 @@ export function createGroupsRouter(
     if (role === 'controller') {
       throw forbidden('Controllers review messages instead of sending them.');
     }
-    const body = parseWith(submitSchema, req.body);
+    const body = parseWith(previewSchema, req.body);
+    await safetyGate(pool, req.user!.id, 'message', body.text);
+    const tone = body.tone ?? null;
+    if (tone) {
+      // Writing coach (Premium). Anonymous drafts always use the default
+      // tone, so a chosen tone can never hint at who wrote them.
+      if (body.is_anonymous) {
+        throw new ApiError(
+          422,
+          'tone_anonymous',
+          'Anonymous messages always use the default tone, so they cannot be traced to you.',
+        );
+      }
+      if (!(await isPremium(pool, req.user!.id))) {
+        throw new ApiError(402, 'premium_required', 'The writing coach is a Premium feature.');
+      }
+    }
     const row = await withTransaction(pool, async (client) => {
+      // Coach previews come several at once (one per tone), so only
+      // expired previews are cleared here, never the sibling tones.
       await deletePreviews(
         client,
         `author_id = $1 AND is_preview AND created_at < now() - ${PREVIEW_TTL}`,
         [req.user!.id],
       );
       const { rows } = await client.query(
-        `INSERT INTO raw_messages (group_id, author_id, original_text, is_anonymous, is_preview)
-         VALUES ($1, $2, $3, $4, true)
+        `INSERT INTO raw_messages (group_id, author_id, original_text, is_anonymous, is_preview, preview_tone)
+         VALUES ($1, $2, $3, $4, true, $5)
          RETURNING id, pipeline_status`,
-        [groupId, req.user!.id, body.text, body.is_anonymous],
+        [groupId, req.user!.id, body.text, body.is_anonymous, tone],
       );
       await client.query(
         `INSERT INTO jobs (kind, raw_message_id) VALUES ('process_raw_message', $1)`,
@@ -672,7 +699,9 @@ export function createGroupsRouter(
       );
       return rows[0];
     });
-    res.status(202).json({ id: row.id, pipeline_status: row.pipeline_status, rewritten_text: null });
+    res
+      .status(202)
+      .json({ id: row.id, pipeline_status: row.pipeline_status, rewritten_text: null, tone });
   });
 
   router.get('/:groupId/messages/preview/:previewId', async (req, res) => {
@@ -702,25 +731,33 @@ export function createGroupsRouter(
     const body = parseWith(sendPreviewSchema, req.body);
     const sent = await withTransaction(pool, async (client) => {
       const { rows } = await client.query(
-        `SELECT id, is_anonymous FROM raw_messages
+        `SELECT id, is_anonymous, preview_tone, pipeline_status FROM raw_messages
          WHERE id = $1 AND group_id = $2 AND author_id = $3 AND is_preview
          FOR UPDATE`,
         [previewId, groupId, req.user!.id],
       );
       if (!rows[0]) throw notFound('That preview has expired. Preview again.');
+      // A toned draft that is being rewritten right now cannot turn
+      // anonymous: its wording would carry the chosen tone.
+      if (body.is_anonymous && rows[0].preview_tone && rows[0].pipeline_status === 'processing') {
+        throw conflict('rewrite_in_progress', 'The rewrite is almost ready. Try again in a moment.');
+      }
       const attachment = await claimAttachment(client, body.attachment_id, groupId, req.user!.id);
       const replyTo = await checkReplyTarget(client, body.reply_to_id, groupId);
       const { rows: updated } = await client.query(
         `UPDATE raw_messages
          SET is_preview = false, is_anonymous = $2, attachment_id = $3, reply_to_id = $4,
-             created_at = now()
+             created_at = now(),
+             -- An anonymous message never keeps a chosen tone.
+             preview_tone = CASE WHEN $2 THEN NULL ELSE preview_tone END
          WHERE id = $1
          RETURNING id, group_id, status, created_at, pipeline_status`,
         [previewId, body.is_anonymous, attachment, replyTo],
       );
       // The previewed wording used the tone for the old choice; if the
       // anonymity choice changed, rewrite again with the right one.
-      if (rows[0].is_anonymous !== body.is_anonymous && updated[0].pipeline_status !== 'queued' && updated[0].pipeline_status !== 'processing') {
+      const toneDropped = body.is_anonymous && rows[0].preview_tone !== null;
+      if ((rows[0].is_anonymous !== body.is_anonymous || toneDropped) && updated[0].pipeline_status !== 'queued' && updated[0].pipeline_status !== 'processing') {
         await client.query(
           `UPDATE raw_messages SET pipeline_status = 'queued', rewritten_text = NULL,
              intent_preservation_score = NULL, relevance_score = NULL, relevance_label = NULL
@@ -782,6 +819,7 @@ export function createGroupsRouter(
     if (!(await groupExists(pool, groupId))) throw notFound();
     if ((await memberRole(pool, groupId, req.user!.id)) !== 'controller') throw forbidden();
     const body = parseWith(pollSchema, req.body);
+    await safetyGate(pool, req.user!.id, 'message', body.question, ...body.options);
     const messageId = await withTransaction(pool, async (client) => {
       const { rows } = await client.query(
         `INSERT INTO published_messages (group_id, author_id, text, is_anonymous, is_controller)
@@ -1000,6 +1038,7 @@ export function createGroupsRouter(
     const role = await memberRole(pool, groupId, req.user!.id);
     if (role !== 'controller') throw forbidden();
     const body = parseWith(controllerMessageSchema, req.body);
+    await safetyGate(pool, req.user!.id, 'message', body.text);
     const rows = await withTransaction(pool, async (client) => {
       const attachment = await claimAttachment(client, body.attachment_id, groupId, req.user!.id);
       const replyTo = await checkReplyTarget(client, body.reply_to_id, groupId);

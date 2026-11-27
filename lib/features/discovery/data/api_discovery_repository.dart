@@ -73,19 +73,27 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
-  Future<void> setInterests(List<String> interests) {
+  Future<void> setInterests(List<String> interests, {List<String>? custom}) {
     return guardApi(() async {
-      await _dio.put(Endpoints.myInterests, data: {'interests': interests});
+      await _dio.put(
+        Endpoints.myInterests,
+        data: {'interests': interests, 'custom': ?custom},
+      );
     });
   }
 
   @override
-  Future<PageResult<RankedPost>> forYou({int? limit, String? cursor}) {
+  Future<PageResult<RankedPost>> forYou({
+    int? limit,
+    String? cursor,
+    String? kind,
+  }) {
     return guardApi(() async {
       final response = await _dio.get(
         Endpoints.posts,
         queryParameters: {
           'mode': 'for_you',
+          'kind': ?kind,
           ...pageQuery(limit: limit, cursor: cursor),
         },
       );
@@ -103,6 +111,22 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
       return FeedSearchResult.fromJson(asJsonMap(response.data));
     });
   }
+
+  @override
+  Future<List<TopHelper>> topHelpers() => guardApi(() async {
+    final response = await _dio.get(Endpoints.postsTopHelpers);
+    final items = asJsonMap(response.data)['items'];
+    return [
+      for (final item in items is List ? items : const [])
+        if (item is Map) TopHelper.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  });
+
+  @override
+  Future<Trending> trending() => guardApi(() async {
+    final response = await _dio.get(Endpoints.postsTrending);
+    return Trending.fromJson(asJsonMap(response.data));
+  });
 
   @override
   Future<TopicIdeas> classifyDraft({String? title, required String content}) {
@@ -153,6 +177,27 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
   }
 
   @override
+  Future<DiscoverResult> discoverPeople({
+    String? query,
+    String? branch,
+    List<String> tech = const [],
+    bool near = false,
+  }) {
+    return guardApi(() async {
+      final response = await _dio.get(
+        Endpoints.usersDiscover,
+        queryParameters: {
+          if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+          'branch': ?branch,
+          if (tech.isNotEmpty) 'tech': tech.join(','),
+          if (near) 'near': '1',
+        },
+      );
+      return DiscoverResult.fromJson(asJsonMap(response.data));
+    });
+  }
+
+  @override
   Future<PersonProfile> getPerson(String userId) {
     return guardApi(() async {
       final response = await _dio.get(Endpoints.userProfile(userId));
@@ -172,6 +217,16 @@ class ApiDiscoveryRepository implements DiscoveryRepository {
   Future<void> block(String userId) {
     return guardApi(() async {
       await _dio.post(Endpoints.userBlock(userId));
+    });
+  }
+
+  @override
+  Future<void> reportUser(String userId, AccountReportReason reason) {
+    return guardApi(() async {
+      await _dio.post(
+        Endpoints.userReport(userId),
+        data: {'reason': reason.id},
+      );
     });
   }
 

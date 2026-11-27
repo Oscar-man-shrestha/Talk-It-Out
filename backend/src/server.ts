@@ -6,6 +6,7 @@ import { startStubWorkerLoop } from './worker/stubWorker';
 import { startFeedWorkerLoop } from './feed-analysis/worker';
 import { createFeedProvider } from './feed-analysis/provider';
 import { startRetentionLoop } from './retention';
+import { startMemberPremiumLoop } from './routes/memberPremium';
 
 async function main() {
   const pool = createPool(config.databaseUrl, {
@@ -37,6 +38,7 @@ async function main() {
   }
 
   stop.push(startRetentionLoop(pool));
+  stop.push(startMemberPremiumLoop(pool));
 
   // Open live-update streams would keep server.close() waiting forever.
   const realtime = app.locals.realtime as { close: () => Promise<void> } | undefined;

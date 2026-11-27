@@ -4,6 +4,18 @@ import 'package:talk_it_out/core/realtime/realtime_client.dart';
 import 'package:talk_it_out/features/feed/data/comment.dart';
 import 'package:talk_it_out/features/feed/data/post.dart';
 
+/// The post label both feed tabs show (`API.md` 82); null means all.
+class PostKindFilter extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? kind) => state = kind;
+}
+
+final postKindFilterProvider = NotifierProvider<PostKindFilter, String?>(
+  PostKindFilter.new,
+);
+
 /// The Latest tab's server-side filters (`API.md` 70). Null means all.
 typedef FeedFilter = ({String? topic, String? filter});
 
@@ -44,7 +56,11 @@ class FeedNotifier extends AsyncNotifier<List<Post>> {
     _cursor = null;
     final page = await ref
         .watch(feedRepositoryProvider)
-        .listPosts(topic: filter.topic, filter: filter.filter);
+        .listPosts(
+          topic: filter.topic,
+          filter: filter.filter,
+          kind: ref.watch(postKindFilterProvider),
+        );
     _cursor = page.nextCursor;
     return page.items;
   }
@@ -65,6 +81,7 @@ class FeedNotifier extends AsyncNotifier<List<Post>> {
             cursor: cursor,
             topic: _filter.topic,
             filter: _filter.filter,
+            kind: ref.read(postKindFilterProvider),
           );
       // A refresh started meanwhile: keep its fresh first page instead.
       if (_cursor != cursor) return;

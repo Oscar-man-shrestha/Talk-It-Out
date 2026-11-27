@@ -15,6 +15,8 @@ export interface BillingConfig extends RazorpayConfig {
   revenuecatSecretKey: string;
   /** The RevenueCat entitlement that means Premium. */
   premiumEntitlementId: string;
+  /** Free beta Premium length in days (API.md 76). 0: off. */
+  premiumBetaDays?: number;
 }
 
 /** RevenueCat event types and what each means for access. */
@@ -47,6 +49,57 @@ export function createBillingRouter(pool: Pool, requireAuth: RequireAuth, config
 
   router.get('/entitlements', requireAuth, async (req, res) => {
     res.json(await entitlementsFor(pool, req.user!.id));
+  });
+
+  // Free beta Premium (API.md 76): no payment, once per account, for a set
+  // number of days. It exists so Premium can be tried before payments are
+  // set up; a paid subscription later takes over without any change here.
+  const betaDays = config.premiumBetaDays ?? 0;
+
+  router.get('/beta', requireAuth, async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM subscriptions WHERE user_id = $1 AND provider = 'beta'`,
+      [req.user!.id],
+    );
+    res.json({ available: betaDays > 0 && rows.length === 0, days: betaDays, used: rows.length > 0 });
+  });
+
+  router.post('/beta', requireAuth, async (req, res) => {
+    const userId = req.user!.id;
+    if (betaDays <= 0) {
+      throw new ApiError(503, 'beta_off', 'The free Premium beta is not running right now.');
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // One beta per account, even if it has ended.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`beta:${userId}`]);
+      const used = await client.query(
+        `SELECT 1 FROM subscriptions WHERE user_id = $1 AND provider = 'beta'`,
+        [userId],
+      );
+      if (used.rows.length > 0) {
+        throw new ApiError(409, 'beta_used', 'You have already used the free Premium beta.');
+      }
+      if ((await entitlementsFor(client, userId)).premium) {
+        throw new ApiError(409, 'already_premium', 'You already have Premium.');
+      }
+      await upsertSubscription(client, {
+        userId,
+        provider: 'beta',
+        // Does not renew: access lasts until expires_at.
+        status: 'cancelled',
+        expiresAt: new Date(Date.now() + betaDays * 24 * 60 * 60 * 1000),
+        productId: 'premium_beta',
+      });
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+    res.status(201).json(await entitlementsFor(pool, userId));
   });
 
   // Right after a store purchase the webhook may not have arrived yet; the

@@ -11,9 +11,26 @@ import { uniqueConstraint, withTransaction } from '../db';
 import { matchPerson, NameMatchKind } from '../nlp/fuzzy';
 import { fold } from '../nlp/text';
 import { INTEREST_IDS, INTERESTS } from '../nlp/topics';
+import {
+  POPULAR_MIN_USERS,
+  betterLabel,
+  interestKey,
+  matchKnown,
+  rawKey,
+  tidyLabel,
+  type KnownInterest,
+} from '../nlp/interestCanon';
 import { mediaUrl } from './profiles';
 import { blockedEitherWay, notBlockedSql, visiblePostSql } from '../blocks';
 import { POST_SELECT, postJson } from './feed';
+import { isPremium } from '../premium';
+import { strikeIfReportedEnough } from '../strikes';
+
+const userReportSchema = z.object({
+  reason: z.enum(['spam', 'harassment', 'hate', 'fake', 'harmful', 'other'], {
+    error: () => 'Choose a reason.',
+  }),
+});
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -84,6 +101,17 @@ const interestsBody = z.object({
   interests: z
     .array(z.enum(INTEREST_IDS as [string, ...string[]], { error: () => 'Unknown interest.' }))
     .max(INTEREST_IDS.length),
+  // Interests in your own words (Run 145, API.md 83). Omit to keep them.
+  custom: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(2, 'Interests need at least 2 characters.')
+        .max(40, 'Interests can be at most 40 characters.'),
+    )
+    .max(15, 'You can add up to 15 of your own interests.')
+    .optional(),
 });
 
 interface PersonRow {
@@ -95,6 +123,96 @@ interface PersonRow {
   avatar_media_id: string | null;
   shared_groups: number;
   in_group: boolean;
+}
+
+type Queryable = Pick<Pool, 'query'>;
+
+/** Other people's own-words interests with how many people use each. */
+async function knownCustom(db: Queryable, me: string): Promise<KnownInterest[]> {
+  const { rows } = await db.query<{ label: string; users: string }>(
+    `SELECT phrase AS label, count(DISTINCT user_id) AS users
+       FROM user_custom_interests WHERE user_id <> $1
+      GROUP BY phrase`,
+    [me],
+  );
+  return rows.map((r) => ({ label: r.label, users: Number(r.users) }));
+}
+
+/**
+ * Run 148: the spelling to store for a typed interest. A built-in
+ * interest is added to `picks` instead (returns null). A phrase that
+ * matches someone else's takes their spelling; when the typed one is the
+ * better spelling of a rarely used typo ("cars" after "crs"), the typo is
+ * renamed for everyone.
+ */
+async function canonicalLabel(
+  db: Queryable,
+  phrase: string,
+  known: KnownInterest[],
+  picks: string[],
+): Promise<string | null> {
+  const key = interestKey(phrase);
+  const builtIn = INTERESTS.find(
+    (i) => interestKey(i.label) === key || interestKey(i.id.replace(/_/g, ' ')) === key,
+  );
+  if (builtIn) {
+    if (!picks.includes(builtIn.id)) picks.push(builtIn.id);
+    return null;
+  }
+  const typed: KnownInterest = { label: tidyLabel(phrase), users: 0 };
+  const match = matchKnown(phrase, known);
+  if (!match) return typed.label;
+  if (interestKey(match.label) === key) return match.label;
+  // An established spelling (3+ people) always wins; otherwise the
+  // longer spelling does, since a typo usually drops a letter.
+  if (match.users > 2 || rawKey(phrase).length <= rawKey(match.label).length) {
+    return match.label;
+  }
+  // The typed spelling wins: move the typo's users onto it.
+  await db.query(
+    `DELETE FROM user_custom_interests a
+      WHERE a.phrase = $1
+        AND EXISTS (SELECT 1 FROM user_custom_interests b
+                     WHERE b.user_id = a.user_id AND lower(b.phrase) = lower($2))`,
+    [match.label, typed.label],
+  );
+  await db.query('UPDATE user_custom_interests SET phrase = $2 WHERE phrase = $1', [
+    match.label,
+    typed.label,
+  ]);
+  match.label = typed.label;
+  return typed.label;
+}
+
+/**
+ * Own-words interests that at least POPULAR_MIN_USERS people share, after
+ * merging spellings, minus the ones the caller already has.
+ */
+async function popularCustom(
+  db: Queryable,
+  mine: string[],
+): Promise<{ label: string; users: number }[]> {
+  const { rows } = await db.query<{ label: string; users: string }>(
+    `SELECT phrase AS label, count(DISTINCT user_id) AS users
+       FROM user_custom_interests GROUP BY phrase ORDER BY 2 DESC, 1`,
+  );
+  const groups: KnownInterest[] = [];
+  for (const r of rows) {
+    const item = { label: r.label, users: Number(r.users) };
+    const into = matchKnown(item.label, groups);
+    if (!into) {
+      groups.push(item);
+      continue;
+    }
+    const name = betterLabel(into, item).label;
+    into.users += item.users;
+    into.label = name;
+  }
+  const have = new Set(mine.map(interestKey));
+  return groups
+    .filter((g) => g.users >= POPULAR_MIN_USERS && !have.has(interestKey(g.label)))
+    .sort((a, b) => b.users - a.users || a.label.localeCompare(b.label))
+    .slice(0, 20);
 }
 
 function escapeLike(value: string): string {
@@ -358,6 +476,85 @@ export function createPeopleRouter(pool: Pool, requireAuth: RequireAuth): Router
     res.status(204).end();
   });
 
+  // POST /users/:id/report {reason} (API.md 86): report an account.
+  // Enough distinct reports give the account a strike (src/strikes.ts).
+  router.post('/:userId/report', async (req, res) => {
+    const target = req.params.userId;
+    if (!UUID_RE.test(target)) throw notFound('We could not find that person.');
+    if (target === req.user!.id) throw new ApiError(422, 'validation', 'You cannot report yourself.');
+    const body = parseWith(userReportSchema, req.body);
+    const exists = await pool.query('SELECT 1 FROM users WHERE id = $1', [target]);
+    if (!exists.rows[0]) throw notFound('We could not find that person.');
+    const inserted = await pool.query(
+      `INSERT INTO user_reports (user_id, reporter_id, reason) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, reporter_id) DO UPDATE SET reason = EXCLUDED.reason
+       RETURNING (xmax = 0) AS fresh`,
+      [target, req.user!.id, body.reason],
+    );
+    if (inserted.rows[0]?.fresh) {
+      const { rows } = await pool.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM user_reports WHERE user_id = $1',
+        [target],
+      );
+      await strikeIfReportedEnough(pool, target, rows[0].n);
+    }
+    res.status(204).end();
+  });
+
+  // PUT /users/me/pinned-post {post_id|null} (Premium, API.md 88): one of
+  // your posts stays at the top of your profile, like X.
+  router.put('/me/pinned-post', async (req, res) => {
+    const me = req.user!.id;
+    if (!(await isPremium(pool, me))) {
+      throw new ApiError(403, 'premium_required', 'Pinning a post to your profile is a Premium feature.');
+    }
+    const postId = req.body?.post_id ?? null;
+    if (postId !== null) {
+      if (typeof postId !== 'string' || !UUID_RE.test(postId)) throw notFound();
+      const { rows } = await pool.query('SELECT 1 FROM posts WHERE id = $1 AND author_id = $2', [postId, me]);
+      if (!rows[0]) throw notFound('You can pin only your own posts.');
+    }
+    await pool.query('UPDATE users SET pinned_post_id = $2 WHERE id = $1', [me, postId]);
+    res.json({ pinned_post_id: postId });
+  });
+
+  // GET /users/me/profile-views (API.md 88): how many people viewed your
+  // profile in 30 days; with Premium, who they were, like LinkedIn.
+  router.get('/me/profile-views', async (req, res) => {
+    const me = req.user!.id;
+    const premium = await isPremium(pool, me);
+    const { rows: count } = await pool.query<{ n: number }>(
+      `SELECT count(DISTINCT viewer_id)::int AS n FROM profile_views
+       WHERE profile_id = $1 AND viewed_at > now() - interval '30 days'`,
+      [me],
+    );
+    let viewers: unknown[] = [];
+    if (premium) {
+      const { rows } = await pool.query(
+        `SELECT u.id, u.name, u.username, u.username_chosen, up.avatar_media_id, up.headline,
+                max(v.viewed_at) AS viewed_at
+         FROM profile_views v
+         JOIN users u ON u.id = v.viewer_id
+         LEFT JOIN user_profiles up ON up.user_id = u.id
+         WHERE v.profile_id = $1 AND v.viewed_at > now() - interval '30 days'
+           AND ${notBlockedSql('$1', 'u.id')}
+         GROUP BY u.id, u.name, u.username, u.username_chosen, up.avatar_media_id, up.headline
+         ORDER BY max(v.viewed_at) DESC
+         LIMIT 50`,
+        [me],
+      );
+      viewers = rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        handle: r.username_chosen ? r.username : null,
+        headline: r.headline ?? '',
+        avatar_url: mediaUrl(req, r.avatar_media_id),
+        viewed_at: new Date(r.viewed_at).toISOString(),
+      }));
+    }
+    res.json({ count: count[0].n, locked: !premium, viewers });
+  });
+
   // GET /users/:id/posts : someone's public questions, newest first.
   router.get('/:userId/posts', async (req, res) => {
     const target = req.params.userId;
@@ -369,28 +566,39 @@ export function createPeopleRouter(pool: Pool, requireAuth: RequireAuth): Router
     const { rows } = await pool.query(
       `${POST_SELECT}
        WHERE p.author_id = $2 AND ${visiblePostSql('$1')}
-       ORDER BY p.created_at DESC
-       LIMIT 30`,
+       ORDER BY (p.id = (SELECT pinned_post_id FROM users WHERE id = $2)) DESC NULLS LAST,
+                p.created_at DESC
+       LIMIT 100`,
       [me, target],
     );
-    res.json({ items: rows.map(postJson) });
+    const { rows: pin } = await pool.query('SELECT pinned_post_id FROM users WHERE id = $1', [target]);
+    res.json({
+      items: rows.map((r) => postJson(r, req)),
+      pinned_post_id: pin[0]?.pinned_post_id ?? null,
+    });
   });
 
   // GET /users/me/interests
   router.get('/me/interests', async (req, res) => {
     const me = req.user!.id;
-    const [picked, user] = await Promise.all([
+    const [picked, user, custom] = await Promise.all([
       pool.query<{ interest: string }>(
         'SELECT interest FROM user_interests WHERE user_id = $1 ORDER BY created_at, interest',
         [me],
       ),
       pool.query('SELECT interests_set_at, personalized FROM users WHERE id = $1', [me]),
+      pool.query<{ phrase: string }>(
+        'SELECT phrase FROM user_custom_interests WHERE user_id = $1 ORDER BY created_at, phrase',
+        [me],
+      ),
     ]);
     res.json({
       interests: picked.rows.map((r) => r.interest).filter((id) => INTEREST_IDS.includes(id)),
+      custom: custom.rows.map((r) => r.phrase),
       chosen: user.rows[0]?.interests_set_at != null,
       personalized: user.rows[0]?.personalized !== false,
       available: INTERESTS.map(({ id, label, icon, blurb }) => ({ id, label, icon, blurb })),
+      popular: await popularCustom(pool, custom.rows.map((r) => r.phrase)),
     });
   });
 
@@ -401,6 +609,22 @@ export function createPeopleRouter(pool: Pool, requireAuth: RequireAuth): Router
     const me = req.user!.id;
     const unique = [...new Set(body.interests)];
     await withTransaction(pool, async (client) => {
+      if (body.custom) {
+        await client.query('DELETE FROM user_custom_interests WHERE user_id = $1', [me]);
+        const known = await knownCustom(client, me);
+        const seen = new Set<string>();
+        for (const phrase of body.custom) {
+          const label = await canonicalLabel(client, phrase, known, unique);
+          if (label === null) continue; // became a built-in interest
+          const key = interestKey(label);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          await client.query(
+            'INSERT INTO user_custom_interests (user_id, phrase, created_at) VALUES ($1, $2, clock_timestamp())',
+            [me, label],
+          );
+        }
+      }
       await client.query('DELETE FROM user_interests WHERE user_id = $1', [me]);
       if (unique.length > 0) {
         await client.query(
@@ -411,7 +635,11 @@ export function createPeopleRouter(pool: Pool, requireAuth: RequireAuth): Router
       }
       await client.query('UPDATE users SET interests_set_at = now() WHERE id = $1', [me]);
     });
-    res.json({ interests: unique, chosen: true });
+    const custom = await pool.query<{ phrase: string }>(
+      'SELECT phrase FROM user_custom_interests WHERE user_id = $1 ORDER BY created_at, phrase',
+      [me],
+    );
+    res.json({ interests: unique, custom: custom.rows.map((r) => r.phrase), chosen: true });
   });
 
   // GET/PUT /users/me/feed-settings {personalized}

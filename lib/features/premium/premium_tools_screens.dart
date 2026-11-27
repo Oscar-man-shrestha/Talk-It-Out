@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/motion.dart';
@@ -19,7 +20,7 @@ AppBar _bar(BuildContext context, String title) => AppBar(
   ),
   leading: IconButton(
     tooltip: 'Back',
-    icon: const Icon(PhosphorIconsRegular.caretLeft),
+    icon: const BackDisc(),
     onPressed: () => context.canPop() ? context.pop() : context.go('/profile'),
   ),
 );
@@ -44,7 +45,7 @@ class _Locked extends StatelessWidget {
             Text(
               text,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, color: Brand.inkSoft),
+              style: TextStyle(fontSize: 15, color: Brand.inkSoft),
             ),
             const SizedBox(height: 18),
             FilledButton.icon(
@@ -82,7 +83,7 @@ class StarredScreen extends ConsumerWidget {
               text: AppStrings.starNeedsPremium,
             )
           : items.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
@@ -123,7 +124,7 @@ class StarredScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 '${m.sender} · ${groups[m.groupId] ?? 'Group'}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: Brand.inkSoft,
@@ -132,7 +133,7 @@ class StarredScreen extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(
                                 m.text,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14.5,
                                   height: 1.4,
                                   color: Brand.ink,
@@ -262,9 +263,9 @@ class ChatThemeScreen extends ConsumerWidget {
                             ),
                           ),
                           child: a == choice.accent
-                              ? const Icon(
+                              ? Icon(
                                   PhosphorIconsRegular.check,
-                                  color: Colors.white,
+                                  color: Brand.onAccent,
                                   size: 20,
                                 )
                               : null,
@@ -340,7 +341,7 @@ class _PreviewBubble extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
-        color: mine ? null : Colors.white,
+        color: mine ? null : Brand.card,
         gradient: mine ? LinearGradient(colors: colors) : null,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(18),
@@ -352,7 +353,10 @@ class _PreviewBubble extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 14, color: mine ? Colors.white : Brand.ink),
+        style: TextStyle(
+          fontSize: 14,
+          color: mine ? Brand.onAccent : Brand.ink,
+        ),
       ),
     );
   }

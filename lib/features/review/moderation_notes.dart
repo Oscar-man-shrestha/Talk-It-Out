@@ -27,8 +27,8 @@ class ModerationFlagChips extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: flag == 'self_harm'
-                    ? const Color(0xFFEFF6FF)
-                    : const Color(0xFFFEF3F2),
+                    ? Brand.accentSoft
+                    : Brand.dangerSoft,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
                   color: flag == 'self_harm'
@@ -45,7 +45,7 @@ class ModerationFlagChips extends StatelessWidget {
                         : PhosphorIconsRegular.warningCircle,
                     size: 12,
                     color: flag == 'self_harm'
-                        ? const Color(0xFF1D4ED8)
+                        ? Brand.accentInk
                         : const Color(0xFFB42318),
                   ),
                   const SizedBox(width: 4),
@@ -55,7 +55,7 @@ class ModerationFlagChips extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: flag == 'self_harm'
-                          ? const Color(0xFF1D4ED8)
+                          ? Brand.accentInk
                           : const Color(0xFFB42318),
                     ),
                   ),
@@ -87,13 +87,13 @@ class RewriteReasonNote extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(PhosphorIconsRegular.info, size: 15, color: Brand.inkSoft),
+          Icon(PhosphorIconsRegular.info, size: 15, color: Brand.inkSoft),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               '${AppStrings.rewriteReason(message.rewriteErrorCode)} '
               'Use the retry button to try a new rewrite, or reject it.',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.4,
                 color: Brand.inkSoft,

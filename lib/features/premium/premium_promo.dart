@@ -23,7 +23,7 @@ class PremiumPromoCard extends ConsumerWidget {
           key: const ValueKey('premium-promo'),
           onTap: () => context.push('/premium'),
           child: Ink(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -38,7 +38,7 @@ class PremiumPromoCard extends ConsumerWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: Brand.card.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
@@ -52,12 +52,12 @@ class PremiumPromoCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           AppStrings.promoTitle,
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: Brand.onAccent,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -66,7 +66,7 @@ class PremiumPromoCard extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             height: 1.35,
-                            color: Colors.white.withValues(alpha: 0.72),
+                            color: Brand.onAccent.withValues(alpha: 0.72),
                           ),
                         ),
                       ],
@@ -79,10 +79,10 @@ class PremiumPromoCard extends ConsumerWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Brand.card,
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: const Text(
+                    child: Text(
                       AppStrings.premiumPrice,
                       style: TextStyle(
                         fontSize: 13,
@@ -114,7 +114,7 @@ class SidebarPremiumButton extends ConsumerWidget {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(44),
         foregroundColor: Brand.ink,
-        side: const BorderSide(color: Brand.accentBorder),
+        side: BorderSide(color: Brand.accentBorder),
         backgroundColor: Brand.accentSoft,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

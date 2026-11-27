@@ -173,11 +173,12 @@ class ApiGroupRepository implements GroupRepository {
     String groupId, {
     required String text,
     required bool isAnonymous,
+    String? tone,
   }) {
     return guardApi(() async {
       final response = await _dio.post(
         '${Endpoints.groupMessages(groupId)}/preview',
-        data: {'text': text, 'is_anonymous': isAnonymous},
+        data: {'text': text, 'is_anonymous': isAnonymous, 'tone': ?tone},
       );
       return asJsonMap(response.data)['id'] as String;
     });

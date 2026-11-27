@@ -72,7 +72,7 @@ List<Widget> parseLegal(String md) {
         padding: const EdgeInsets.only(bottom: 10),
         child: Text.rich(
           _inline(para.join(' ')),
-          style: const TextStyle(fontSize: 14.5, height: 1.5, color: Brand.ink),
+          style: TextStyle(fontSize: 14.5, height: 1.5, color: Brand.ink),
         ),
       ),
     );
@@ -88,7 +88,7 @@ List<Widget> parseLegal(String md) {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             line.substring(2),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
               color: Brand.ink,
@@ -103,7 +103,7 @@ List<Widget> parseLegal(String md) {
           padding: const EdgeInsets.only(top: 14, bottom: 6),
           child: Text(
             line.substring(3),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
               color: Brand.ink,
@@ -123,7 +123,7 @@ List<Widget> parseLegal(String md) {
               Expanded(
                 child: Text.rich(
                   _inline(line.substring(2)),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     height: 1.5,
                     color: Brand.ink,

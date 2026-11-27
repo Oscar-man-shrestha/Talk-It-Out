@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/features/premium/extras_screens.dart';
+import 'package:talk_it_out/features/premium/labs_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/app/shell.dart';
 import 'package:talk_it_out/core/models/enums.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
+import 'package:talk_it_out/features/discovery/find_people_screen.dart';
 import 'package:talk_it_out/features/auth/forgot_password_screen.dart';
 import 'package:talk_it_out/features/legal/legal_screen.dart';
 import 'package:talk_it_out/features/auth/login_screen.dart';
@@ -23,6 +26,7 @@ import 'package:talk_it_out/features/groups/members_screen.dart';
 import 'package:talk_it_out/features/groups/my_messages_screen.dart';
 import 'package:talk_it_out/features/notifications/notifications_screen.dart';
 import 'package:talk_it_out/features/profile/profile_screen.dart';
+import 'package:talk_it_out/features/premium/member_premium_screens.dart';
 import 'package:talk_it_out/features/premium/group_insights_screen.dart';
 import 'package:talk_it_out/features/premium/premium_screen.dart';
 import 'package:talk_it_out/features/review/review_detail_screen.dart';
@@ -65,6 +69,44 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/starred',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const StarredScreen(),
+      ),
+      // Premium extras (Run 149).
+      GoRoute(
+        path: '/labs',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const LabsScreen(),
+      ),
+      GoRoute(
+        path: '/profile-views',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const ProfileViewsScreen(),
+      ),
+      GoRoute(
+        path: '/stickers',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const StickersScreen(),
+      ),
+      // Find people (Run 145).
+      GoRoute(
+        path: '/find',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const FindPeopleScreen(),
+      ),
+      // Premium for every member (Run 133).
+      GoRoute(
+        path: '/digest',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const DigestScreen(),
+      ),
+      GoRoute(
+        path: '/voice',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const VoiceStatsScreen(),
+      ),
+      GoRoute(
+        path: '/later',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const LaterScreen(),
       ),
       GoRoute(
         path: '/chat-theme',
@@ -190,7 +232,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'new',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const NewPostScreen(),
+                    // ?title= starts a question (Run 156: the weekly prompt).
+                    builder: (context, state) => NewPostScreen(
+                      initialTitle: state.uri.queryParameters['title'],
+                    ),
                   ),
                   GoRoute(
                     path: 'interests',

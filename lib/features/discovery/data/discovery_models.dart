@@ -119,6 +119,8 @@ class InterestState {
     required this.chosen,
     required this.available,
     this.personalized = true,
+    this.custom = const [],
+    this.popular = const [],
   });
 
   factory InterestState.fromJson(Map<String, dynamic> json) => InterestState(
@@ -130,9 +132,26 @@ class InterestState {
     chosen: json['chosen'] == true,
     available: _maps(json['available']).map(InterestOption.fromJson).toList(),
     personalized: json['personalized'] != false,
+    custom: [
+      if (json['custom'] is List)
+        for (final x in json['custom'] as List)
+          if (x is String) x,
+    ],
+    popular: [
+      for (final m in _maps(json['popular']))
+        if (m['label'] is String)
+          PopularInterest(m['label'] as String, _int(m['users'])),
+    ],
   );
 
   final List<String> picked;
+
+  /// Own-words interests many people share (Run 148, `API.md` 83), with
+  /// spellings like "crs", "cars" and "Cars" merged into one.
+  final List<PopularInterest> popular;
+
+  /// Interests in the person's own words (`API.md` 83).
+  final List<String> custom;
 
   /// The person has been through the picker (even if they skipped it).
   final bool chosen;
@@ -147,6 +166,25 @@ class InterestState {
     }
     return null;
   }
+}
+
+class PopularInterest {
+  const PopularInterest(this.label, this.users);
+  final String label;
+  final int users;
+}
+
+/// Matches the server's merge for the obvious cases, so "cars" is not
+/// added twice when "Cars" is already there: case, spaces and a plural s.
+String interestKey(String phrase) {
+  final words = phrase.toLowerCase().trim().split(RegExp(r'\s+'));
+  return [
+    for (final w in words)
+      if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss'))
+        w.substring(0, w.length - 1)
+      else
+        w,
+  ].join(' ');
 }
 
 class HandleState {
@@ -229,6 +267,64 @@ class RankedPost {
   final List<String> interests;
 }
 
+/// Someone who helped most this week (Run 156, `API.md` 95).
+class TopHelper {
+  const TopHelper({
+    required this.id,
+    required this.name,
+    required this.points,
+    this.handle,
+    this.avatarUrl,
+    this.isMe = false,
+  });
+
+  factory TopHelper.fromJson(Map<String, dynamic> j) => TopHelper(
+    id: j['id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    handle: _strOrNull(j['handle']),
+    avatarUrl: _strOrNull(j['avatar_url']),
+    points: (j['points'] as num?)?.toInt() ?? 0,
+    isMe: j['is_me'] == true,
+  );
+
+  final String id;
+  final String name;
+  final String? handle;
+  final String? avatarUrl;
+  final int points;
+  final bool isMe;
+}
+
+/// What the feed talks about this week (Run 156, `API.md` 94).
+class Trending {
+  const Trending({this.phrases = const [], this.topics = const []});
+
+  factory Trending.fromJson(Map<String, dynamic> json) => Trending(
+    phrases: [
+      for (final p in _maps(json['phrases']))
+        if (p['text'] is String)
+          (
+            text: p['text'] as String,
+            posts: (p['posts'] as num?)?.toInt() ?? 0,
+          ),
+    ],
+    topics: [
+      for (final t in _maps(json['topics']))
+        if (t['id'] is String)
+          (
+            id: t['id'] as String,
+            posts: (t['posts'] as num?)?.toInt() ?? 0,
+            change: (t['change'] as num?)?.toDouble() ?? 1,
+          ),
+    ],
+  );
+
+  final List<({String text, int posts})> phrases;
+  final List<({String id, int posts, double change})> topics;
+
+  bool get isEmpty => phrases.isEmpty && topics.isEmpty;
+}
+
 class FeedSearchResult {
   const FeedSearchResult({required this.items, this.didYouMean});
 
@@ -306,6 +402,11 @@ class PersonProfile {
     this.handle,
     this.sharedGroups = 0,
     this.blockedByMe = false,
+    this.premium = false,
+    this.postCount = 0,
+    this.pinnedPostId,
+    this.helpfulPoints = 0,
+    this.bestAnswers = 0,
   });
 
   factory PersonProfile.fromJson(Map<String, dynamic> json) {
@@ -317,8 +418,24 @@ class PersonProfile {
       handle: _strOrNull(user['handle']),
       sharedGroups: _int(json['shared_groups']),
       blockedByMe: json['blocked_by_me'] == true,
+      premium: json['premium'] == true,
+      postCount: _int(json['post_count']),
+      pinnedPostId: _strOrNull(json['pinned_post_id']),
+      helpfulPoints: _int(json['helpful_points']),
+      bestAnswers: _int(json['best_answers']),
     );
   }
+
+  /// The post pinned to the top of the profile (Premium, Run 149).
+  final String? pinnedPostId;
+
+  /// Upvotes on their answers plus 5 per best answer (Run 156).
+  final int helpfulPoints;
+  final int bestAnswers;
+
+  /// Premium member: the verified tick (`API.md` 84).
+  final bool premium;
+  final int postCount;
 
   final Profile profile;
   final String? handle;
@@ -343,6 +460,21 @@ enum ReportReason {
   final String label;
 }
 
+/// Why an account is reported (Run 149, `API.md` 86).
+enum AccountReportReason {
+  spam('spam', 'Spam, scams or fake offers'),
+  harassment('harassment', 'Bullying or harassment'),
+  hate('hate', 'Hate speech or discrimination'),
+  fake('fake', 'Fake account or pretending to be someone'),
+  harmful('harmful', 'Promoting drugs, weapons, betting or other harm'),
+  other('other', 'Something else');
+
+  const AccountReportReason(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
 /// Who liked a question (`API.md` 64).
 class LikersPage {
   const LikersPage({required this.items, required this.total});
@@ -359,4 +491,105 @@ class LikersPage {
 
   /// All likes, including people hidden from you by a block.
   final int total;
+}
+
+/// One person in Find people (`API.md` 84).
+class DiscoveredPerson {
+  const DiscoveredPerson({
+    required this.id,
+    required this.name,
+    this.handle,
+    this.headline = '',
+    this.avatarUrl,
+    this.premium = false,
+    this.branch,
+    this.branchLabel,
+    this.school,
+    this.location = '',
+    this.skills = const [],
+    this.tech = const [],
+    this.postCount = 0,
+    this.reason,
+    this.near = false,
+  });
+
+  factory DiscoveredPerson.fromJson(Map<String, dynamic> j) => DiscoveredPerson(
+    id: j['id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    handle: _strOrNull(j['handle']),
+    headline: j['headline'] as String? ?? '',
+    avatarUrl: _strOrNull(j['avatar_url']),
+    premium: j['premium'] == true,
+    branch: _strOrNull(j['branch']),
+    branchLabel: _strOrNull(j['branch_label']),
+    school: _strOrNull(j['school']),
+    location: j['location'] as String? ?? '',
+    skills: [
+      if (j['skills'] is List)
+        for (final x in j['skills'] as List)
+          if (x is String) x,
+    ],
+    tech: [
+      if (j['tech'] is List)
+        for (final x in j['tech'] as List)
+          if (x is String) x,
+    ],
+    postCount: (j['post_count'] as num?)?.toInt() ?? 0,
+    reason: _strOrNull(j['reason']),
+    near: j['near'] == true,
+  );
+
+  /// Lives in the caller's city (Run 148).
+  final bool near;
+
+  final String id;
+  final String name;
+  final String? handle;
+  final String headline;
+  final String? avatarUrl;
+  final bool premium;
+  final String? branch;
+  final String? branchLabel;
+  final String? school;
+  final String location;
+  final List<String> skills;
+  final List<String> tech;
+  final int postCount;
+  final String? reason;
+}
+
+/// A Find people answer: the people plus the filter options.
+class DiscoverResult {
+  const DiscoverResult({
+    required this.items,
+    this.myBranch,
+    this.myCity,
+    this.branches = const [],
+    this.tech = const [],
+  });
+
+  factory DiscoverResult.fromJson(Map<String, dynamic> j) {
+    List<(String, String)> pairs(Object? v) => [
+      if (v is List)
+        for (final x in v)
+          if (x is Map) ('${x['id']}', '${x['label']}'),
+    ];
+    return DiscoverResult(
+      myBranch: _strOrNull(j['my_branch']),
+      myCity: _strOrNull(j['my_city']),
+      branches: pairs(j['branches']),
+      tech: pairs(j['tech']),
+      items: _maps(j['items']).map(DiscoveredPerson.fromJson).toList(),
+    );
+  }
+
+  final List<DiscoveredPerson> items;
+  final String? myBranch;
+
+  /// The caller's city, for the "Near me" filter; null when unknown.
+  final String? myCity;
+
+  /// (id, label) choices for the filters.
+  final List<(String, String)> branches;
+  final List<(String, String)> tech;
 }

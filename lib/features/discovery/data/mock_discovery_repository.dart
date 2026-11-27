@@ -231,20 +231,38 @@ class MockDiscoveryRepository implements DiscoveryRepository {
       chosen: _interestsChosen,
       available: kInterestCatalog,
       personalized: _personalized,
+      custom: List.unmodifiable(_custom),
+      popular: [
+        for (final p in _demoPopular)
+          if (!_custom.any((c) => interestKey(c) == interestKey(p.label))) p,
+      ],
     ),
   );
 
+  static const _demoPopular = [
+    PopularInterest('Cars', 6),
+    PopularInterest('Robotics', 4),
+    PopularInterest('Competitive programming', 3),
+  ];
+
+  var _custom = <String>[];
+
   @override
-  Future<void> setInterests(List<String> interests) {
+  Future<void> setInterests(List<String> interests, {List<String>? custom}) {
     return runMock(_controls, () {
+      if (custom != null) _custom = custom.toSet().toList();
       _interests = interests.toSet().toList();
       _interestsChosen = true;
     });
   }
 
   @override
-  Future<PageResult<RankedPost>> forYou({int? limit, String? cursor}) async {
-    final posts = (await _feed.listPosts()).items;
+  Future<PageResult<RankedPost>> forYou({
+    int? limit,
+    String? cursor,
+    String? kind,
+  }) async {
+    final posts = (await _feed.listPosts(kind: kind)).items;
     return runMock(_controls, () {
       final now = DateTime.now();
       final maxEngagement = posts.fold<int>(
@@ -298,6 +316,35 @@ class MockDiscoveryRepository implements DiscoveryRepository {
       return slicePage(ranked, limit: limit, cursor: cursor);
     });
   }
+
+  @override
+  Future<List<TopHelper>> topHelpers() => runMock(
+    _controls,
+    () => const [
+      TopHelper(id: 'u-asha', name: 'Asha Rao', points: 24),
+      TopHelper(id: 'u-dev', name: 'Dev Mehta', points: 17),
+      TopHelper(id: 'u-lina', name: 'Lina Joseph', points: 11),
+      TopHelper(id: 'u-omar', name: 'Omar Khan', points: 8),
+      TopHelper(id: 'u-zoe', name: 'Zoe Thapa', points: 5),
+    ],
+  );
+
+  @override
+  Future<Trending> trending() => runMock(
+    _controls,
+    () => const Trending(
+      phrases: [
+        (text: 'smart india hackathon', posts: 4),
+        (text: 'placement season', posts: 3),
+        (text: 'system design', posts: 3),
+        (text: 'anonymous feedback', posts: 2),
+      ],
+      topics: [
+        (id: 'career', posts: 6, change: 1.8),
+        (id: 'projects', posts: 4, change: 2.5),
+      ],
+    ),
+  );
 
   @override
   Future<FeedSearchResult> searchPosts(String query) async {
@@ -418,8 +465,135 @@ class MockDiscoveryRepository implements DiscoveryRepository {
     return null;
   }
 
+  /// Demo people for Find people, with branches and skills.
+  static const _demoBranches = [
+    ('cse', 'Computer Science'),
+    ('aids', 'AI & Data Science'),
+    ('ece', 'Electronics & Communication'),
+    ('mech', 'Mechanical'),
+  ];
+  static const _demoTech = [
+    ('ml', 'Machine Learning'),
+    ('dl', 'Deep Learning'),
+    ('nlp', 'NLP'),
+    ('web', 'Web Development'),
+    ('mobile', 'Mobile Apps'),
+    ('cloud', 'Cloud & DevOps'),
+    ('dsa', 'DSA & CP'),
+  ];
+  static const _demoPeople = <DiscoveredPerson>[
+    DiscoveredPerson(
+      id: 'u2',
+      name: 'Rohan Das',
+      handle: 'rohan',
+      headline: 'NLP research intern',
+      premium: true,
+      branch: 'cse',
+      branchLabel: 'Computer Science',
+      school: 'Amrita Vishwa Vidyapeetham',
+      skills: ['PyTorch', 'Transformers', 'Python'],
+      tech: ['NLP', 'Deep Learning', 'Machine Learning'],
+      location: 'Bangalore',
+      postCount: 6,
+    ),
+    DiscoveredPerson(
+      id: 'u9',
+      name: 'Arhat Singh',
+      headline: 'Flutter and Firebase builder',
+      branch: 'cse',
+      branchLabel: 'Computer Science',
+      school: 'Amrita Vishwa Vidyapeetham',
+      skills: ['Flutter', 'Dart', 'Firebase'],
+      tech: ['Mobile Apps', 'Cloud & DevOps'],
+      location: 'Bangalore',
+      postCount: 3,
+    ),
+    DiscoveredPerson(
+      id: 'u5',
+      name: 'Bikash Thapa',
+      headline: 'Data analyst',
+      branch: 'aids',
+      branchLabel: 'AI & Data Science',
+      school: 'PES University',
+      skills: ['SQL', 'Pandas', 'scikit-learn'],
+      tech: ['Machine Learning'],
+      location: 'Pune',
+      postCount: 2,
+    ),
+    DiscoveredPerson(
+      id: 'u8',
+      name: 'Maya Tamang',
+      headline: 'Embedded systems and IoT',
+      branch: 'ece',
+      branchLabel: 'Electronics & Communication',
+      school: 'RV College of Engineering',
+      skills: ['Arduino', 'C'],
+      tech: [],
+      location: 'Mysore',
+      postCount: 1,
+    ),
+  ];
+
   @override
-  Future<PersonProfile> getPerson(String userId) {
+  Future<DiscoverResult> discoverPeople({
+    String? query,
+    String? branch,
+    List<String> tech = const [],
+    bool near = false,
+  }) {
+    return runMock(_controls, () {
+      const mine = 'cse';
+      final want = branch == 'mine' ? mine : branch;
+      final labels = {for (final (id, label) in _demoTech) id: label};
+      final q = (query ?? '').trim().toLowerCase();
+      final items =
+          [
+            for (final p in _demoPeople)
+              if ((want == null || p.branch == want) &&
+                  (!near || p.location == 'Bangalore') &&
+                  tech.every((t) => p.tech.contains(labels[t])) &&
+                  (q.isEmpty ||
+                      '${p.name} ${p.headline} ${p.skills.join(' ')}'
+                          .toLowerCase()
+                          .contains(q)))
+                DiscoveredPerson(
+                  id: p.id,
+                  name: p.name,
+                  handle: p.handle,
+                  headline: p.headline,
+                  premium: p.premium,
+                  branch: p.branch,
+                  branchLabel: p.branchLabel,
+                  school: p.school,
+                  skills: p.skills,
+                  tech: p.tech,
+                  location: p.location,
+                  near: p.location == 'Bangalore',
+                  postCount: p.postCount,
+                  reason: [
+                    if (p.branch == mine) 'Same branch: ${p.branchLabel}',
+                    if (p.location == 'Bangalore') 'Near you: Bangalore',
+                    if (p.branch != mine && p.tech.isNotEmpty) p.tech.first,
+                  ].join(' · '),
+                ),
+          ]..sort(
+            (a, b) => (a.branch == mine ? 0 : 1) - (b.branch == mine ? 0 : 1),
+          );
+      return DiscoverResult(
+        items: items,
+        myBranch: mine,
+        myCity: 'Bangalore',
+        branches: _demoBranches,
+        tech: _demoTech,
+      );
+    });
+  }
+
+  @override
+  Future<PersonProfile> getPerson(String userId) async {
+    final mine = (await _feed.listPosts()).items
+        .where((x) => x.author.id == userId)
+        .length;
     return runMock(_controls, () {
       final p = _person(userId);
       if (p == null) {
@@ -432,6 +606,7 @@ class MockDiscoveryRepository implements DiscoveryRepository {
           .intersection(_groupsOf(MockIds.priya))
           .length;
       final blocked = _board.blockedUserIds.contains(userId);
+      final demo = _demoPeople.where((d) => d.id == userId).firstOrNull;
       return PersonProfile(
         profile: Profile(
           id: p.id,
@@ -446,6 +621,10 @@ class MockDiscoveryRepository implements DiscoveryRepository {
         handle: p.handle,
         sharedGroups: blocked ? 0 : shared,
         blockedByMe: blocked,
+        premium: demo?.premium ?? false,
+        postCount: mine,
+        helpfulPoints: blocked ? 0 : 3 + mine * 4 + shared * 2,
+        bestAnswers: blocked ? 0 : (mine > 1 ? 1 : 0),
       );
     });
   }
@@ -465,6 +644,17 @@ class MockDiscoveryRepository implements DiscoveryRepository {
   @override
   Future<void> block(String userId) =>
       runMock(_controls, () => _board.blockedUserIds.add(userId));
+
+  @override
+  Future<void> reportUser(String userId, AccountReportReason reason) =>
+      runMock(_controls, () {
+        if (userId == MockIds.priya) {
+          throw const RepositoryException(
+            code: 'validation',
+            message: 'You cannot report yourself.',
+          );
+        }
+      });
 
   @override
   Future<void> unblock(String userId) =>

@@ -95,8 +95,8 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
     await Clipboard.setData(ClipboardData(text: link.url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: Brand.ink,
+      SnackBar(
+        backgroundColor: Brand.accent,
         content: Text('Invite link copied.'),
       ),
     );
@@ -120,8 +120,8 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
       ref.invalidate(_invitesProvider(widget.groupId));
       if (_link?.code == link.code && mounted) setState(() => _link = null);
       messenger.showSnackBar(
-        const SnackBar(
-          backgroundColor: Brand.ink,
+        SnackBar(
+          backgroundColor: Brand.accent,
           content: Text('Link turned off. It no longer works.'),
         ),
       );
@@ -146,10 +146,10 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
             label: Text(label),
             selected: v == value,
             onSelected: _busy ? null : (_) => onPick(v),
-            selectedColor: Brand.ink,
+            selectedColor: Brand.accent,
             labelStyle: TextStyle(
               fontSize: 12.5,
-              color: v == value ? Colors.white : Brand.ink,
+              color: v == value ? Brand.onAccent : Brand.ink,
             ),
             showCheckmark: false,
           ),
@@ -176,7 +176,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
             children: [
               Text(
                 'Invite people',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: Brand.ink,
@@ -186,7 +186,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
               Text(
                 'Anyone with the link can join "${widget.agenda}" as a contributor. '
                 'You still review every message before the group sees it.',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
                   color: Brand.inkSoft,
@@ -232,19 +232,19 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                   key: const ValueKey('invite-create'),
                   onPressed: _busy ? null : _create,
                   style: FilledButton.styleFrom(
-                    backgroundColor: Brand.ink,
+                    backgroundColor: Brand.accent,
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   icon: _busy
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: Brand.onAccent,
                           ),
                         )
                       : const Icon(PhosphorIconsRegular.link, size: 18),
@@ -255,13 +255,13 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                   key: const ValueKey('invite-link-box'),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Brand.card,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Brand.border),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         PhosphorIconsRegular.link,
                         size: 18,
                         color: Brand.inkSoft,
@@ -271,10 +271,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                         child: SelectableText(
                           link.url,
                           maxLines: 1,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Brand.ink,
-                          ),
+                          style: TextStyle(fontSize: 13, color: Brand.ink),
                         ),
                       ),
                     ],
@@ -283,7 +280,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                 const SizedBox(height: 4),
                 Text(
                   _describe(link),
-                  style: const TextStyle(fontSize: 12, color: Brand.inkSoft),
+                  style: TextStyle(fontSize: 12, color: Brand.inkSoft),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -293,7 +290,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                         key: const ValueKey('invite-share'),
                         onPressed: () => _share(link),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Brand.ink,
+                          backgroundColor: Brand.accent,
                           minimumSize: const Size.fromHeight(44),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
@@ -333,7 +330,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Brand.card,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: Brand.border),
                       ),
@@ -341,12 +338,12 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                         key: const ValueKey('invite-qr-image'),
                         data: link.url,
                         size: 200,
-                        backgroundColor: Colors.white,
+                        backgroundColor: Brand.card,
                       ),
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Center(
+                  Center(
                     child: Text(
                       'Point a phone camera at the code to join.',
                       style: TextStyle(fontSize: 12, color: Brand.inkSoft),

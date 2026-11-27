@@ -146,15 +146,15 @@ class _MentionSuggestionsState extends ConsumerState<MentionSuggestions> {
                 child: ActionChip(
                   key: ValueKey('mention-${m.userId}'),
                   avatar: CircleAvatar(
-                    backgroundColor: Brand.ink,
+                    backgroundColor: Brand.accent,
                     child: Text(
                       m.name.isEmpty ? '?' : m.name[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                      style: TextStyle(color: Brand.onAccent, fontSize: 11),
                     ),
                   ),
                   label: Text(m.name),
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: Brand.border),
+                  backgroundColor: Brand.card,
+                  side: BorderSide(color: Brand.border),
                   onPressed: () => _insert(m, mention),
                 ),
               ),

@@ -40,11 +40,28 @@ abstract final class Endpoints {
   static const billingEntitlements = '/billing/entitlements';
   static const billingSync = '/billing/sync';
   // Razorpay on the web (API.md 75).
+  static const billingBeta = '/billing/beta';
   static const billingRazorpay = '/billing/razorpay';
   static const billingRazorpaySubscription = '/billing/razorpay/subscription';
   static const billingRazorpayVerify = '/billing/razorpay/verify';
   static const billingRazorpayCancel = '/billing/razorpay/cancel';
   static String groupInsights(String groupId) => '/groups/$groupId/insights';
+
+  // Premium for every member (API.md 77-80).
+  // Voice typing and resume reading (API.md 81).
+  static const usersDiscover = '/users/discover';
+  static const myTranscribe = '/me/transcribe';
+  static const myResume = '/me/resume';
+  static const myDigest = '/me/digest';
+  static const myStats = '/me/stats';
+  static const myScheduled = '/me/scheduled';
+  static String myScheduledItem(String id) => '/me/scheduled/$id';
+  static const myReminders = '/me/reminders';
+  static String myReminderItem(String id) => '/me/reminders/$id';
+  static String scheduleMessage(String groupId) =>
+      '/groups/$groupId/messages/scheduled';
+  static String remindMessage(String groupId, String messageId) =>
+      '/groups/$groupId/messages/$messageId/remind';
 
   static String groupMembers(String groupId) => '/groups/$groupId/members';
 
@@ -99,7 +116,22 @@ abstract final class Endpoints {
   static const handleAvailable = '/users/handle-available';
   static const myInterests = '/users/me/interests';
   static const postsSearch = '/posts/search';
+  static const postsTrending = '/posts/trending';
+  static const postsTopHelpers = '/posts/top-helpers';
   static const postsClassify = '/posts/classify';
+  // Run 149 (API.md 85-89).
+  static const postsAssist = '/posts/assist';
+
+  // Writing help (Run 156, API.md 91 to 93).
+  static const postsRephrase = '/posts/rephrase';
+  static const postsTranslate = '/posts/translate';
+  static String postSummary(String postId) => '/posts/$postId/summary';
+  static String userReport(String userId) => '/users/$userId/report';
+  static const myPinnedPost = '/users/me/pinned-post';
+  static const myProfileViews = '/users/me/profile-views';
+  static const labsIdeas = '/labs/ideas';
+  static String labsVote(String ideaId) => '/labs/ideas/$ideaId/vote';
+  static const acceptAll = '/messages/accept-all';
   static String postSignals(String postId) => '/posts/$postId/signals';
   static const myFeedSettings = '/users/me/feed-settings';
   static const postsSimilar = '/posts/similar';

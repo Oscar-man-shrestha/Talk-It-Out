@@ -47,6 +47,9 @@ dependencies:
   qr_flutter: ^4.1.0
   phosphor_flutter: ^2.1.0
   purchases_flutter: ^11.0.4
+  record: ^7.2.0
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

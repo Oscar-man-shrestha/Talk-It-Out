@@ -23,16 +23,47 @@ class EchoRetryTests(unittest.TestCase):
         self.assertIn("word for word", note)
         self.assertNotIn("spinner", note)  # the note never carries message text
 
-    def test_echo_again_is_accepted_as_the_models_decision(self):
+    def test_echo_again_gets_a_warmer_last_try_then_calm_words(self):
+        # Run 142: two echoes in a row get one last, warmer try; if the
+        # model still repeats it, calm words are swapped in.
         service, adapter = make_service([self.ROUGH])
         outcome = service.rewrite(self.ROUGH, "Dashboard improvements")
-        self.assertEqual(len(adapter.calls), 2)
-        self.assertTrue(outcome.unchanged)
+        self.assertEqual(len(adapter.calls), 3)
+        self.assertEqual(outcome.rewritten_text, "The spinner takes ages, it's hard to use")
+        self.assertFalse(outcome.unchanged)
+        temps = [c.get("temperature") for c in adapter.calls]
+        if all(t is not None for t in temps):
+            self.assertLess(temps[0], temps[1] + 1e-9)
+            self.assertLess(temps[1], temps[2])
+        last_note = adapter.calls[2]["messages"][-1]["content"]
+        self.assertIn("word for word", last_note)
+        self.assertNotIn("spinner", last_note)
+
+    def test_copy_after_a_meaning_fix_gets_a_warmer_try(self):
+        # Seen live (Run 142): the first rewrite dropped "nobody" (rejected),
+        # the corrected try copied the harsh original word for word.
+        rough = "This deadline is ridiculous and nobody planned it properly."
+        dropped = "The deadline is tight and planning could have been better."
+        better = "I find this deadline unrealistic, and nobody planned it properly."
+        service, adapter = make_service([dropped, rough, better])
+        outcome = service.rewrite(rough, "agenda")
+        self.assertEqual(len(adapter.calls), 3)
+        self.assertEqual(outcome.rewritten_text, better)
+        self.assertIn("nobody", adapter.calls[2]["messages"][-1]["content"])
+        self.assertGreater(adapter.calls[2]["temperature"], adapter.calls[1]["temperature"])
+
+    def test_second_echo_then_a_real_rewrite_is_used(self):
+        better = "The spinner takes a long time, and I find it hard to use."
+        service, _ = make_service([self.ROUGH, self.ROUGH, better])
+        outcome = service.rewrite(self.ROUGH, "Dashboard improvements")
+        self.assertEqual(outcome.rewritten_text, better)
+        self.assertFalse(outcome.unchanged)
 
     def test_invalid_second_try_keeps_the_valid_first_output(self):
         service, _ = make_service([self.ROUGH, ""])
         outcome = service.rewrite(self.ROUGH, "Dashboard improvements")
-        self.assertEqual(outcome.rewritten_text, "Honestly the spinner takes ages, it's unusable")
+        # The valid copy is kept as the fallback, then softened (Run 142).
+        self.assertEqual(outcome.rewritten_text, "The spinner takes ages, it's hard to use")
 
     def test_polished_message_echoed_is_not_retried(self):
         original = "Could you please review my pull request today?"
@@ -110,3 +141,29 @@ class StemmedRelevanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SoftenFallbackTests(unittest.TestCase):
+    """Run 142: when the model keeps copying a harsh message, calm words are
+    swapped in deterministically, keeping every fact and negative."""
+
+    def test_soften_keeps_facts_and_negatives(self):
+        from talkitout_pipeline.rewrite import soften
+
+        self.assertEqual(
+            soften("This deadline is ridiculous and nobody planned it properly."),
+            "This deadline is unrealistic and nobody planned it properly.",
+        )
+        self.assertEqual(soften("I'm sick of this."), "I'm frustrated with this.")
+        self.assertEqual(soften("Could you review it?"), "Could you review it?")
+
+    def test_model_that_keeps_copying_gets_the_softened_text(self):
+        rough = "This deadline is ridiculous and nobody planned it properly."
+        service, adapter = make_service([rough])
+        outcome = service.rewrite(rough, "agenda")
+        self.assertEqual(len(adapter.calls), 3)
+        self.assertEqual(
+            outcome.rewritten_text,
+            "This deadline is unrealistic and nobody planned it properly.",
+        )
+        self.assertFalse(outcome.unchanged)

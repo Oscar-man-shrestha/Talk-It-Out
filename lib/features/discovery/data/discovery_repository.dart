@@ -20,7 +20,9 @@ abstract class DiscoveryRepository {
 
   Future<InterestState> getInterests();
 
-  Future<void> setInterests(List<String> interests);
+  /// [custom]: interests in the person's own words (`API.md` 83); null
+  /// keeps the saved ones.
+  Future<void> setInterests(List<String> interests, {List<String>? custom});
 
   /// Turns For You personalisation on or off (`API.md` 57).
   Future<void> setPersonalized(bool on);
@@ -31,9 +33,20 @@ abstract class DiscoveryRepository {
     required String content,
   });
 
-  Future<PageResult<RankedPost>> forYou({int? limit, String? cursor});
+  /// [kind]: a post label (`API.md` 82); null for all.
+  Future<PageResult<RankedPost>> forYou({
+    int? limit,
+    String? cursor,
+    String? kind,
+  });
 
   Future<FeedSearchResult> searchPosts(String query);
+
+  /// Topics and phrases rising this week (Run 156).
+  Future<Trending> trending();
+
+  /// Who helped most this week (Run 156).
+  Future<List<TopHelper>> topHelpers();
 
   Future<TopicIdeas> classifyDraft({String? title, required String content});
 
@@ -41,12 +54,25 @@ abstract class DiscoveryRepository {
   Future<void> sendSignal(String postId, String kind, {bool on = true});
 
   /// Someone's profile. Throws not_found when they blocked you.
+  /// Find people (`API.md` 84): the same branch first, then [tech]
+  /// (technology ids such as `ml`, `nlp`), with a reason for each.
+  /// [branch]: a branch id, `mine`, or null for all.
+  Future<DiscoverResult> discoverPeople({
+    String? query,
+    String? branch,
+    List<String> tech = const [],
+    bool near = false,
+  });
+
   Future<PersonProfile> getPerson(String userId);
 
   /// Someone's public questions, newest first.
   Future<List<Post>> personPosts(String userId);
 
   Future<void> block(String userId);
+
+  /// Report an account (Run 149, `API.md` 86).
+  Future<void> reportUser(String userId, AccountReportReason reason);
 
   Future<void> unblock(String userId);
 

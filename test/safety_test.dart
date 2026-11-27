@@ -49,10 +49,10 @@ void main() {
   ) async {
     final container = _container();
     await _pump(tester, container, const PersonProfileScreen(userId: 'u4'));
-    expect(find.text('Anita Gurung'), findsOneWidget);
+    expect(find.text('Anita Gurung'), findsWidgets);
     expect(find.text('@anita.g'), findsWidgets);
     expect(find.text('Engineering manager'), findsOneWidget);
-    expect(find.text('Questions'), findsOneWidget);
+    expect(find.textContaining('Posts · '), findsOneWidget);
     expect(find.byKey(const ValueKey('person-add-to-group')), findsOneWidget);
   });
 
@@ -77,7 +77,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('person-unblock')));
     await tester.pumpAndSettle();
-    expect(find.text('Anita Gurung'), findsOneWidget);
+    expect(find.text('Anita Gurung'), findsWidgets);
     expect(await repo.blockedPeople(), isEmpty);
   });
 

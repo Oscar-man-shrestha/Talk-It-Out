@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/core/ui/skeleton.dart';
+import 'package:talk_it_out/features/feed/ai_extras.dart';
+import 'package:talk_it_out/features/premium/premium_providers.dart';
+import 'package:talk_it_out/features/premium/stickers.dart';
 import 'package:talk_it_out/features/feed/data/post_topic.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +19,7 @@ import 'package:talk_it_out/features/feed/data/comment.dart';
 import 'package:talk_it_out/features/feed/data/post.dart';
 import 'package:talk_it_out/features/feed/feed_providers.dart';
 import 'package:talk_it_out/features/feed/saved_posts.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/features/discovery/discovery_providers.dart';
 import 'package:talk_it_out/features/discovery/safety_actions.dart';
@@ -29,14 +34,14 @@ import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/core/ui/premium_badge.dart';
 
 // Stitch Monochrome Precision tokens
-const _kPrimary = Brand.accent;
-const _kSurface = Brand.card;
-const _kSurfaceMuted = Brand.muted;
-const _kSurfaceSubtle = Brand.canvas;
-const _kBorderSubtle = Brand.border;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kSurfaceSubtle => Brand.canvas;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 
 class PostDetailScreen extends ConsumerStatefulWidget {
   const PostDetailScreen({required this.postId, super.key});
@@ -114,7 +119,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
   /// Like or unlike the question (the heart, or a double tap to like).
   Future<void> _toggleLike(Post post) async {
-    tapFeedback();
+    Haptics.light();
     final repo = ref.read(feedRepositoryProvider);
     try {
       if (post.myReaction == null) {
@@ -131,6 +136,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
   }
 
   Future<void> _vote(Comment comment) => _act(() async {
+    Haptics.light();
     await ref
         .read(feedRepositoryProvider)
         .voteComment(widget.postId, comment.id, up: !comment.votedByMe);
@@ -203,6 +209,18 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
     _comment.dispose();
     _commentFocus.dispose();
     super.dispose();
+  }
+
+  /// Premium stickers (Run 149): pick one and post it as an answer.
+  Future<void> _sendSticker() async {
+    if (!ref.read(isPremiumProvider)) {
+      context.push('/premium');
+      return;
+    }
+    final token = await showStickerPicker(context);
+    if (token == null || !mounted) return;
+    _comment.text = token;
+    await _addComment();
   }
 
   Future<void> _addComment() async {
@@ -316,12 +334,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         content: Text(
           message,
-          style: const TextStyle(fontSize: 13.5, color: _kTextPrimary),
+          style: TextStyle(fontSize: 13.5, color: _kTextPrimary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text(
+            child: Text(
               AppStrings.cancel,
               style: TextStyle(color: _kTextSecondary),
             ),
@@ -346,10 +364,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
 
   Future<void> _report(Comment comment) async {
     final report = !comment.reportedByMe;
+    String? reason;
+    if (report) {
+      reason = await pickCommentReportReason(context);
+      if (reason == null || !mounted) return;
+    }
     try {
       await ref
           .read(feedRepositoryProvider)
-          .reportComment(widget.postId, comment.id, report: report);
+          .reportComment(
+            widget.postId,
+            comment.id,
+            report: report,
+            reason: reason,
+          );
       ref.invalidate(commentsProvider(widget.postId));
       _snack(report ? AppStrings.commentReported : AppStrings.reportWithdrawn);
     } on RepositoryException catch (error) {
@@ -437,9 +465,9 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF0A0A0A),
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: Brand.card,
+            border: Border(bottom: BorderSide(color: Brand.border)),
           ),
           child: SafeArea(
             bottom: false,
@@ -448,15 +476,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(
-                      PhosphorIconsRegular.caretLeft,
-                      size: 18,
-                      color: Colors.white,
-                    ),
+                    icon: const BackDisc(),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: 4),
-                  const Column(
+                  Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -466,7 +490,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
-                          color: Colors.white70,
+                          color: Brand.inkSoft,
                         ),
                       ),
                       Text(
@@ -475,7 +499,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           letterSpacing: -0.2,
-                          color: Colors.white,
+                          color: Brand.ink,
                         ),
                       ),
                     ],
@@ -485,10 +509,10 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                     PopupMenuButton<String>(
                       key: const ValueKey('post-menu'),
                       tooltip: 'More',
-                      icon: const Icon(
+                      icon: Icon(
                         PhosphorIconsRegular.dotsThreeVertical,
                         size: 20,
-                        color: Colors.white70,
+                        color: Brand.inkSoft,
                       ),
                       onSelected: (action) => _onMenu(action, post),
                       itemBuilder: (_) => [
@@ -596,13 +620,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             Container(
                               width: 5,
                               height: 5,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: _kPrimary,
                                 shape: BoxShape.circle,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'PUBLIC FEED',
                                 overflow: TextOverflow.ellipsis,
@@ -641,7 +665,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 minHeight: 28,
                               ),
                               padding: EdgeInsets.zero,
-                              icon: const Icon(
+                              icon: Icon(
                                 PhosphorIconsRegular.shareNetwork,
                                 size: 18,
                                 color: _kTextSecondary,
@@ -691,7 +715,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     Container(
                                       width: 40,
                                       height: 40,
-                                      decoration: const BoxDecoration(
+                                      decoration: BoxDecoration(
                                         color: _kPrimary,
                                         shape: BoxShape.circle,
                                       ),
@@ -699,7 +723,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       child: Text(
                                         _initials(post.author.name),
                                         style: TextStyle(
-                                          color: Colors.white,
+                                          color: Brand.onAccent,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 15,
                                         ),
@@ -779,8 +803,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      topic.label,
-                                      style: const TextStyle(
+                                      PostTopic.labelFor(
+                                        topic.id,
+                                        post.topicLabel,
+                                      )!,
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: _kTextSecondary,
@@ -800,7 +827,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     if (post.title != null) ...[
                                       Text(
                                         post.title!,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w700,
                                           height: 1.3,
@@ -811,12 +838,20 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     ],
                                     Text(
                                       post.content,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14,
                                         height: 1.5,
                                         color: _kTextPrimary,
                                       ),
                                     ),
+                                    if (looksTranslatable(
+                                      '${post.title ?? ''} ${post.content}',
+                                    ))
+                                      TranslateLink(
+                                        text: post.title == null
+                                            ? post.content
+                                            : '${post.title}\n\n${post.content}',
+                                      ),
                                   ],
                                 ),
                               ),
@@ -842,13 +877,13 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                                   : Icons.favorite_border,
                                               size: 18,
                                               color: post.myReaction != null
-                                                  ? const Color(0xFFBA1A1A)
+                                                  ? Brand.danger
                                                   : _kTextSecondary,
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
                                               '${post.reactionCount}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
                                                 color: _kTextSecondary,
@@ -860,7 +895,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       const SizedBox(width: 16),
                                       Row(
                                         children: [
-                                          const Icon(
+                                          Icon(
                                             PhosphorIconsRegular.chatCircle,
                                             size: 18,
                                             color: _kTextSecondary,
@@ -900,7 +935,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       ],
                                     ],
                                   ),
-                                  const Row(
+                                  Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
@@ -944,7 +979,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Expanded(
+                                  Expanded(
                                     child: Row(
                                       children: [
                                         Icon(
@@ -974,21 +1009,21 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: _kPrimary,
-                                      borderRadius: BorderRadius.circular(4),
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       'Controller',
                                       style: TextStyle(
                                         fontSize: 9,
                                         fontWeight: FontWeight.w700,
-                                        color: Colors.white,
+                                        color: Brand.onAccent,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              const Text(
+                              Text(
                                 AppStrings.createGroupFromPostBody,
                                 style: TextStyle(
                                   fontSize: 12,
@@ -1009,18 +1044,18 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       Container(
                                         width: 22,
                                         height: 22,
-                                        decoration: const BoxDecoration(
+                                        decoration: BoxDecoration(
                                           color: _kSurfaceMuted,
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           PhosphorIconsRegular.user,
                                           size: 13,
                                           color: _kTextSecondary,
                                         ),
                                       ),
                                       const SizedBox(width: 6),
-                                      const Text(
+                                      Text(
                                         'You become the controller',
                                         style: TextStyle(
                                           fontSize: 11,
@@ -1034,7 +1069,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     onPressed: _busy ? null : _createGroup,
                                     style: FilledButton.styleFrom(
                                       backgroundColor: _kPrimary,
-                                      foregroundColor: Colors.white,
+                                      foregroundColor: Brand.onAccent,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 14,
                                         vertical: 8,
@@ -1113,7 +1148,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                             offset: const Offset(0, 24),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
-                              side: const BorderSide(color: _kBorderSubtle),
+                              side: BorderSide(color: _kBorderSubtle),
                             ),
                             color: _kSurface,
                             elevation: 4,
@@ -1145,14 +1180,14 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       'OLDEST' => 'Oldest first',
                                       _ => 'Top answers',
                                     },
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w600,
                                       color: _kTextPrimary,
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(
+                                  Icon(
                                     PhosphorIconsRegular.caretDown,
                                     size: 15,
                                     color: _kTextSecondary,
@@ -1164,15 +1199,16 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      // AI summary of the answers (Run 156).
+                      if (liveComments.length >= 3)
+                        AnswerSummaryCard(
+                          postId: widget.postId,
+                          answerCount: liveComments.length,
+                        ),
 
                       // Rich 3-tier Discussion Thread (dynamically sorted & filtered)
                       if (comments.isLoading && !comments.hasValue)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
+                        const SkeletonCards(count: 3)
                       else if (comments.hasError && !comments.hasValue)
                         Center(
                           child: TextButton(
@@ -1184,7 +1220,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                           ),
                         )
                       else if (liveComments.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 16),
                           child: Center(
                             child: Text(
@@ -1259,9 +1295,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                       padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 14),
                       decoration: BoxDecoration(
                         color: _kSurface,
-                        border: const Border(
-                          top: BorderSide(color: _kBorderSubtle),
-                        ),
+                        border: Border(top: BorderSide(color: _kBorderSubtle)),
                         boxShadow: const [
                           BoxShadow(
                             color: Color(0x10000000),
@@ -1307,14 +1341,14 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                         child: Container(
                                           width: 14,
                                           height: 14,
-                                          decoration: const BoxDecoration(
+                                          decoration: BoxDecoration(
                                             shape: BoxShape.circle,
-                                            color: Colors.white,
+                                            color: Brand.card,
                                           ),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      const Text(
+                                      Text(
                                         'Answer with my name',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -1331,7 +1365,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     Container(
                                       width: 5,
                                       height: 5,
-                                      decoration: const BoxDecoration(
+                                      decoration: BoxDecoration(
                                         color: _kPrimary,
                                         shape: BoxShape.circle,
                                       ),
@@ -1369,11 +1403,11 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                     child: TextField(
                                       controller: _comment,
                                       focusNode: _commentFocus,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
                                         color: _kTextPrimary,
                                       ),
-                                      decoration: const InputDecoration(
+                                      decoration: InputDecoration(
                                         hintText: 'Write an answer…',
                                         hintStyle: TextStyle(
                                           fontSize: 13,
@@ -1390,6 +1424,17 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                       ),
                                     ),
                                   ),
+                                  IconButton(
+                                    key: const ValueKey('comment-sticker'),
+                                    tooltip: 'Stickers (Premium)',
+                                    onPressed: _busy || !_postPublicly
+                                        ? null
+                                        : _sendSticker,
+                                    icon: const Icon(
+                                      PhosphorIconsRegular.sticker,
+                                      size: 20,
+                                    ),
+                                  ),
                                   SizedBox(
                                     width: 32,
                                     height: 32,
@@ -1401,7 +1446,7 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                           : _addComment,
                                       style: FilledButton.styleFrom(
                                         backgroundColor: _kPrimary,
-                                        foregroundColor: Colors.white,
+                                        foregroundColor: Brand.onAccent,
                                         padding: EdgeInsets.zero,
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
@@ -1410,12 +1455,12 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                                         ),
                                       ),
                                       child: _busy
-                                          ? const SizedBox(
+                                          ? SizedBox(
                                               width: 14,
                                               height: 14,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2,
-                                                color: Colors.white,
+                                                color: Brand.onAccent,
                                               ),
                                             )
                                           : const Icon(
@@ -1431,8 +1476,8 @@ class _PostDetailScreenState extends ConsumerState<PostDetailScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 _error!,
-                                style: const TextStyle(
-                                  color: Color(0xFFBA1A1A),
+                                style: TextStyle(
+                                  color: Brand.danger,
                                   fontSize: 11,
                                 ),
                               ),
@@ -1529,10 +1574,7 @@ class _DiscussionItem extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: _kTextSecondary),
           const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: _kTextPrimary),
-          ),
+          Text(label, style: TextStyle(fontSize: 12, color: _kTextPrimary)),
         ],
       ),
     );
@@ -1563,13 +1605,13 @@ class _DiscussionItem extends StatelessWidget {
                   color: _kPrimary,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.workspace_premium,
                       size: 13,
-                      color: Colors.white,
+                      color: Brand.onAccent,
                     ),
                     SizedBox(width: 4),
                     Text(
@@ -1577,7 +1619,7 @@ class _DiscussionItem extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: Brand.onAccent,
                       ),
                     ),
                   ],
@@ -1594,15 +1636,15 @@ class _DiscussionItem extends StatelessWidget {
                     Container(
                       width: 26,
                       height: 26,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: _kPrimary,
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         authorInitials ?? '?',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: Brand.onAccent,
                           fontWeight: FontWeight.w700,
                           fontSize: 11,
                         ),
@@ -1611,7 +1653,7 @@ class _DiscussionItem extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       authorName,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _kTextPrimary,
@@ -1635,12 +1677,12 @@ class _DiscussionItem extends StatelessWidget {
                     color: _kPrimary,
                     borderRadius: BorderRadius.circular(3),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Author',
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: Brand.onAccent,
                     ),
                   ),
                 ),
@@ -1648,21 +1690,37 @@ class _DiscussionItem extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 '• $timeAgo',
-                style: const TextStyle(fontSize: 11, color: _kTextTertiary),
+                style: TextStyle(fontSize: 11, color: _kTextTertiary),
               ),
             ],
           ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.only(left: 34),
-            child: Text(
-              content,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: _kTextPrimary,
+            // A Premium sticker (Run 149) or the answer's text.
+            child: switch (stickerFromText(content)) {
+              final sticker? => Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: StickerView(sticker: sticker, size: 110),
+                ),
               ),
-            ),
+              null => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    content,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: _kTextPrimary,
+                    ),
+                  ),
+                  if (looksTranslatable(content)) TranslateLink(text: content),
+                ],
+              ),
+            },
           ),
           const SizedBox(height: 8),
           Padding(
@@ -1695,7 +1753,7 @@ class _DiscussionItem extends StatelessWidget {
                               ? PhosphorIconsFill.thumbsUp
                               : PhosphorIconsRegular.thumbsUp,
                           size: 13,
-                          color: votedByMe ? Colors.white : _kTextSecondary,
+                          color: votedByMe ? Brand.onAccent : _kTextSecondary,
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -1703,7 +1761,7 @@ class _DiscussionItem extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: votedByMe ? Colors.white : _kTextSecondary,
+                            color: votedByMe ? Brand.onAccent : _kTextSecondary,
                           ),
                         ),
                       ],
@@ -1714,7 +1772,7 @@ class _DiscussionItem extends StatelessWidget {
                 GestureDetector(
                   key: ValueKey('reply-$commentId'),
                   onTap: onReply,
-                  child: const Text(
+                  child: Text(
                     'Reply',
                     style: TextStyle(
                       fontSize: 11,
@@ -1729,11 +1787,11 @@ class _DiscussionItem extends StatelessWidget {
                     key: ValueKey('reports-$commentId'),
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.flag, size: 12, color: _kTextSecondary),
+                      Icon(Icons.flag, size: 12, color: _kTextSecondary),
                       const SizedBox(width: 3),
                       Text(
                         AppStrings.reportedTimes(reportCount!),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: _kTextSecondary,
@@ -1747,14 +1805,14 @@ class _DiscussionItem extends StatelessWidget {
                   key: ValueKey('comment-menu-$commentId'),
                   tooltip: 'Comment actions',
                   padding: EdgeInsets.zero,
-                  icon: const Icon(
+                  icon: Icon(
                     PhosphorIconsRegular.dotsThree,
                     size: 16,
                     color: _kTextTertiary,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
-                    side: const BorderSide(color: _kBorderSubtle),
+                    side: BorderSide(color: _kBorderSubtle),
                   ),
                   color: _kSurface,
                   elevation: 3,

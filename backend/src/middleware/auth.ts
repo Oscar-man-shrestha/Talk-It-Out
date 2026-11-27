@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { Pool } from 'pg';
 import { unauthorized } from '../errors';
+import { assertInGoodStanding } from '../strikes';
 
 export function createAuthMiddleware(pool: Pool, jwtSecret: string) {
   return async function requireAuth(
@@ -36,7 +37,7 @@ export function createAuthMiddleware(pool: Pool, jwtSecret: string) {
     }
     // Tokens for users that no longer exist are rejected.
     const { rows } = await pool.query(
-      'SELECT id, name, email, username, token_version FROM users WHERE id = $1',
+      'SELECT id, name, email, username, token_version, banned_at, suspended_until FROM users WHERE id = $1',
       [userId],
     );
     const user = rows[0];
@@ -45,6 +46,9 @@ export function createAuthMiddleware(pool: Pool, jwtSecret: string) {
     if (!user || user.token_version !== tokenVersion) {
       throw unauthorized();
     }
+    // Banned or suspended accounts can do nothing until the time is up
+    // (Run 149, API.md 85).
+    assertInGoodStanding(user);
     req.user = { id: user.id, name: user.name, email: user.email, username: user.username };
     next();
   };

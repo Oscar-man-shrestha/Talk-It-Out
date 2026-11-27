@@ -61,6 +61,10 @@ enum NotificationType {
   memberJoined,
   @JsonValue('question_liked')
   questionLiked,
+  @JsonValue('reminder')
+  reminder,
+  @JsonValue('scheduled_sent')
+  scheduledSent,
   @JsonValue('unknown')
   unknown,
 }

@@ -11,8 +11,11 @@ import { RequireAuth } from '../middleware/auth';
 import { decodeCursor, encodeCursor } from '../pagination';
 import { EngagedPost, rankForYou, RankPost, searchPosts, similarPosts } from '../nlp/rank';
 import { classify, interestById } from '../nlp/topics';
-import { POST_SELECT, POST_TOPICS, postJson, PostRow } from './feed';
-import { visiblePostSql } from '../blocks';
+import { trendingPhrases, trendingTopics } from '../nlp/trending';
+import { POST_KINDS, POST_SELECT, POST_TOPICS, postJson, PostRow } from './feed';
+import { notBlockedSql, REPORT_HIDE_THRESHOLD, visiblePostSql } from '../blocks';
+import { mediaUrl } from './profiles';
+import { AssistClient } from '../assistClient';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,6 +30,8 @@ const NOT_INTERESTED_WEIGHT = 1.5;
 const forYouQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().optional(),
+  // Post label filter (API.md 82).
+  kind: z.enum(POST_KINDS, { error: () => 'Unknown label.' }).optional(),
 });
 
 const searchQuery = z.object({
@@ -47,7 +52,7 @@ const signalBody = z.object({
 
 type Row = PostRow & { in_my_groups: boolean; engaged_by_me: boolean };
 
-export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth): Router {
+export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth, assist?: AssistClient): Router {
   const router = Router();
   router.use(requireAuth);
 
@@ -83,9 +88,10 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
          FROM (${POST_SELECT}
                WHERE p.created_at > now() - make_interval(days => $2)
                  AND ${visiblePostSql('$1')}
+                 AND ($4::text IS NULL OR p.kind = $4::text)
                ORDER BY p.created_at DESC
                LIMIT $3) q`,
-        [me, CANDIDATE_DAYS, CANDIDATE_LIMIT],
+        [me, CANDIDATE_DAYS, CANDIDATE_LIMIT, query.kind ?? null],
       ),
       pool.query<{ title: string | null; content: string; topic: string | null; weight: number; at: Date }>(
         `SELECT p.title, p.content, p.topic, e.weight::float8 AS weight, e.at
@@ -116,6 +122,10 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
       ),
       pool.query<{ interest: string }>('SELECT interest FROM user_interests WHERE user_id = $1', [me]),
     ]);
+    const customRows = await pool.query<{ phrase: string }>(
+      'SELECT phrase FROM user_custom_interests WHERE user_id = $1',
+      [me],
+    );
 
     const disliked = new Map<string, number>();
     for (const d of dismissed.rows) {
@@ -136,6 +146,7 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
         comments: Number(r.comment_count),
         inMyGroups: personalized && r.in_my_groups,
         engagedByMe: r.engaged_by_me,
+        authorPremium: r.author_premium === true,
       })),
       // Personalisation off: only popularity and freshness, plus the posts
       // the person explicitly hid.
@@ -148,6 +159,7 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
         hidden: new Set(dismissed.rows.map((d) => d.id)),
         disliked: personalized ? disliked : new Map(),
         now: new Date(),
+        custom: personalized ? customRows.rows.map((r) => r.phrase) : [],
       },
     );
 
@@ -155,7 +167,7 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
     const nextOffset = offset + page.length;
     res.json({
       items: page.map((r) => ({
-        ...postJson(byId.get(r.id)!),
+        ...postJson(byId.get(r.id)!, req),
         reason: r.reason,
         interests: r.interests,
       })),
@@ -164,6 +176,83 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
   });
 
   // GET /posts/search?q= : ranked, typo-tolerant search.
+  // GET /posts/trending (API.md 94): topics and phrases rising this week.
+  // Computed over the public feed at most every 10 minutes; reported posts
+  // past the hide threshold never count.
+  let trendCache: { at: number; body: unknown } | null = null;
+  router.get('/trending', async (_req, res) => {
+    if (trendCache && Date.now() - trendCache.at < 10 * 60 * 1000) {
+      res.json(trendCache.body);
+      return;
+    }
+    const { rows } = await pool.query(
+      `SELECT p.title, p.content, p.topic, p.created_at, p.author_id,
+              (SELECT count(*)::int FROM post_likes l WHERE l.post_id = p.id)
+                + (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id) AS engagement
+       FROM posts p
+       WHERE p.created_at > now() - interval '28 days'
+         AND (SELECT count(*) FROM post_reports ar WHERE ar.post_id = p.id) < ${REPORT_HIDE_THRESHOLD}
+       ORDER BY p.created_at DESC
+       LIMIT 2000`,
+    );
+    const docs = rows.map((r) => ({
+      title: r.title as string | null,
+      content: String(r.content),
+      topic: (r.topic as string | null) ?? null,
+      createdAt: new Date(r.created_at),
+      engagement: Number(r.engagement) || 0,
+      authorId: String(r.author_id),
+    }));
+    const now = new Date();
+    const body = {
+      phrases: trendingPhrases(docs, now, 8),
+      topics: trendingTopics(docs, now, POST_TOPICS),
+    };
+    trendCache = { at: Date.now(), body };
+    res.json(body);
+  });
+
+  // GET /posts/top-helpers (API.md 95): who helped most this week. Points
+  // are upvotes on answers (not their own) cast this week, plus 5 for each
+  // answer chosen as best this week. Suspended, banned and blocked people
+  // are left out.
+  router.get('/top-helpers', async (req, res) => {
+    const me = req.user!.id;
+    const { rows } = await pool.query(
+      `WITH points AS (
+         SELECT c.author_id AS id, count(*)::int AS points
+         FROM comment_votes v JOIN comments c ON c.id = v.comment_id
+         WHERE v.created_at > now() - interval '7 days' AND v.user_id <> c.author_id
+         GROUP BY c.author_id
+         UNION ALL
+         SELECT c.author_id, 5 * count(*)::int
+         FROM posts p JOIN comments c ON c.id = p.best_comment_id
+         WHERE c.created_at > now() - interval '7 days' AND p.author_id <> c.author_id
+         GROUP BY c.author_id)
+       SELECT u.id, u.name, u.username, u.username_chosen,
+              (SELECT up.avatar_media_id FROM user_profiles up WHERE up.user_id = u.id) AS avatar_media_id,
+              sum(points.points)::int AS points
+       FROM points JOIN users u ON u.id = points.id
+       WHERE u.banned_at IS NULL
+         AND (u.suspended_until IS NULL OR u.suspended_until < now())
+         AND ${notBlockedSql('$1', 'u.id')}
+       GROUP BY u.id
+       ORDER BY points DESC, u.name ASC
+       LIMIT 10`,
+      [me],
+    );
+    res.json({
+      items: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        handle: r.username_chosen ? r.username : null,
+        avatar_url: mediaUrl(req, r.avatar_media_id),
+        points: Number(r.points),
+        is_me: r.id === me,
+      })),
+    });
+  });
+
   router.get('/search', async (req, res) => {
     const query = parseWith(searchQuery, req.query);
     const { rows } = await pool.query<PostRow>(
@@ -173,7 +262,7 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
     const result = searchPosts(rows, query.q);
     const byId = new Map(rows.map((r) => [r.id, r]));
     res.json({
-      items: result.ids.slice(0, query.limit).map((id) => postJson(byId.get(id)!)),
+      items: result.ids.slice(0, query.limit).map((id) => postJson(byId.get(id)!, req)),
       did_you_mean: result.didYouMean,
     });
   });
@@ -200,7 +289,35 @@ export function createFeedDiscoveryRouter(pool: Pool, requireAuth: RequireAuth):
       [req.user!.id, SEARCH_LIMIT],
     );
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const hits = similarPosts(rows, body.title ?? null, body.content);
+    const lexical = similarPosts(rows, body.title ?? null, body.content);
+    // Meaning-based matches (Run 156): "center a div" finds "align an
+    // element in the middle". Lexical results stay when the engine is off.
+    const draft = `${body.title ?? ''}\n${body.content}`.trim();
+    const semantic =
+      assist && draft.split(/\s+/).length >= 3
+        ? await assist.tryCall<{ items?: Array<{ id: string; score: number }> }>(
+            '/similar',
+            {
+              query: draft,
+              candidates: rows.slice(0, 300).map((r) => ({
+                id: r.id,
+                text: `${r.title ?? ''}\n${r.content}`.trim().slice(0, 600),
+              })),
+              limit: 5,
+              threshold: 0.62,
+            },
+            4000,
+          )
+        : null;
+    const best = new Map<string, number>();
+    for (const h of lexical) best.set(h.id, h.score);
+    for (const h of semantic?.items ?? []) {
+      if (byId.has(h.id)) best.set(h.id, Math.max(best.get(h.id) ?? 0, Math.round(h.score * 100) / 100));
+    }
+    const hits = [...best.entries()]
+      .map(([id, score]) => ({ id, score }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
     res.json({
       items: hits.map((h) => {
         const row = byId.get(h.id)!;

@@ -70,7 +70,7 @@ class _InsightsBody extends StatelessWidget {
       children: [
         Text(
           AppStrings.insightsWindow(i.windowDays),
-          style: const TextStyle(fontSize: 13, color: Brand.inkSoft),
+          style: TextStyle(fontSize: 13, color: Brand.inkSoft),
         ),
         const SizedBox(height: 12),
         Reveal(
@@ -100,7 +100,7 @@ class _InsightsBody extends StatelessWidget {
             title: AppStrings.insightsReviewTime,
             child: Text(
               review == null ? '—' : _duration(review),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.6,
@@ -147,7 +147,7 @@ class _InsightsBody extends StatelessWidget {
           child: _Card(
             title: AppStrings.insightsTopWords,
             child: i.topWords.isEmpty
-                ? const Text(
+                ? Text(
                     AppStrings.insightsNoWords,
                     style: TextStyle(fontSize: 13.5, color: Brand.inkSoft),
                   )
@@ -214,10 +214,7 @@ class _ActivityBars extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(
                         '${d.date.day}',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Brand.inkFaint,
-                        ),
+                        style: TextStyle(fontSize: 10, color: Brand.inkFaint),
                       ),
                     ],
                   ),
@@ -248,17 +245,14 @@ class _Stat extends StatelessWidget {
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.6,
               color: Brand.ink,
             ),
           ),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12.5, color: Brand.inkSoft),
-          ),
+          Text(label, style: TextStyle(fontSize: 12.5, color: Brand.inkSoft)),
         ],
       ),
     );
@@ -283,7 +277,7 @@ class _Card extends StatelessWidget {
           if (title != null) ...[
             Text(
               title!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: Brand.ink,
@@ -313,7 +307,7 @@ class _Row extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: Brand.inkSoft),
+              style: TextStyle(fontSize: 14, color: Brand.inkSoft),
             ),
           ),
           const SizedBox(width: 12),
@@ -321,7 +315,7 @@ class _Row extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: Brand.ink,
@@ -344,20 +338,12 @@ class _Note extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(
-          PhosphorIconsRegular.shieldCheck,
-          size: 16,
-          color: Brand.inkSoft,
-        ),
+        Icon(PhosphorIconsRegular.shieldCheck, size: 16, color: Brand.inkSoft),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 12.5,
-              height: 1.4,
-              color: Brand.inkSoft,
-            ),
+            style: TextStyle(fontSize: 12.5, height: 1.4, color: Brand.inkSoft),
           ),
         ),
       ],
@@ -383,7 +369,7 @@ class _Teaser extends StatelessWidget {
                 icon: PhosphorIconsRegular.chartBar,
                 size: 76,
               ),
-              const Text(
+              Text(
                 AppStrings.insightsTeaserTitle,
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -394,7 +380,7 @@ class _Teaser extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 AppStrings.insightsTeaserBody,
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -437,7 +423,7 @@ class _Message extends StatelessWidget {
             Text(
               text,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14.5, color: Brand.inkSoft),
+              style: TextStyle(fontSize: 14.5, color: Brand.inkSoft),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 12),

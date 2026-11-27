@@ -49,53 +49,99 @@ async function lockPendingMessageForController(
   return raw;
 }
 
+/**
+ * Publishes the rewrite of a locked, pending message: the shared step of
+ * Accept and Accept all. Returns the published message id.
+ */
+async function publishRewrite(client: PoolClient, raw: RawRow, controllerId: string): Promise<string> {
+  if (raw.pipeline_status !== 'done' || !raw.rewritten_text?.trim()) {
+    throw conflict('no_rewrite', 'This message has no rewrite yet.');
+  }
+  // Publish only the rewrite. The CHECK constraint on published_messages
+  // enforces author_id NULL exactly when the message is anonymous.
+  const { rows: published } = await client.query(
+    `INSERT INTO published_messages
+       (group_id, author_id, text, is_anonymous, is_controller, attachment_id, reply_to_id)
+     VALUES ($1, $2, $3, $4, false, $5,
+             (SELECT id FROM published_messages WHERE id = $6 AND group_id = $1))
+     RETURNING id`,
+    [
+      raw.group_id,
+      raw.is_anonymous ? null : raw.author_id,
+      raw.rewritten_text,
+      raw.is_anonymous,
+      raw.attachment_id ?? null,
+      raw.reply_to_id ?? null,
+    ],
+  );
+  // The real author is never notified, even of a self-mention, and the
+  // notification does not name the sender.
+  await notifyMentions(client, raw.group_id, published[0].id, raw.rewritten_text, raw.author_id);
+  await client.query(
+    `UPDATE raw_messages
+     SET status = 'accepted', published_message_id = $2,
+         decided_at = now(), decided_by = $3
+     WHERE id = $1`,
+    [raw.id, published[0].id, controllerId],
+  );
+  // The sender learns it was published (only they get this, so it
+  // never reveals who wrote an anonymous message).
+  await client.query(
+    `INSERT INTO notifications (recipient_id, type, ref_id, group_id)
+     VALUES ($1, 'message_published', $2, $3)`,
+    [raw.author_id, raw.id, raw.group_id],
+  );
+  return published[0].id as string;
+}
+
 export function createMessagesRouter(pool: Pool, requireAuth: RequireAuth): Router {
   const router = Router();
   router.use(requireAuth);
+
+  // POST /messages/accept-all {group_id} (API.md 87, user decision Run 149):
+  // publishes every pending message in the group whose rewrite is ready,
+  // oldest first, exactly as Accept would. Messages still being rewritten,
+  // or whose sender left, are skipped and stay in the queue.
+  router.post('/accept-all', async (req, res) => {
+    const groupId = typeof req.body?.group_id === 'string' ? req.body.group_id : '';
+    if (!UUID_RE.test(groupId)) throw notFound();
+    const { rows: role } = await pool.query(
+      'SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2',
+      [groupId, req.user!.id],
+    );
+    if (role[0]?.role !== 'controller') throw forbidden();
+    const { rows: ready } = await pool.query<{ id: string }>(
+      `SELECT r.id FROM raw_messages r
+       WHERE r.group_id = $1 AND r.status = 'pending' AND NOT r.is_preview
+         AND r.pipeline_status = 'done' AND coalesce(trim(r.rewritten_text), '') <> ''
+         AND EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = r.group_id AND m.user_id = r.author_id)
+       ORDER BY r.created_at
+       LIMIT 200`,
+      [groupId],
+    );
+    let accepted = 0;
+    for (const { id } of ready) {
+      const ok = await withTransaction(pool, async (client) => {
+        const raw = await lockPendingMessageForController(client, id, req.user!.id).catch(() => null);
+        if (!raw) return false;
+        await publishRewrite(client, raw, req.user!.id);
+        return true;
+      }).catch(() => false);
+      if (ok) accepted += 1;
+    }
+    const { rows: left } = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM raw_messages WHERE group_id = $1 AND status = 'pending' AND NOT is_preview`,
+      [groupId],
+    );
+    res.json({ accepted, still_pending: left[0].n });
+  });
 
   router.post('/:messageId/accept', async (req, res) => {
     const messageId = req.params.messageId;
     if (!UUID_RE.test(messageId)) throw notFound();
     const publishedId = await withTransaction(pool, async (client) => {
       const raw = await lockPendingMessageForController(client, messageId, req.user!.id);
-      if (raw.pipeline_status !== 'done' || !raw.rewritten_text?.trim()) {
-        throw conflict('no_rewrite', 'This message has no rewrite yet.');
-      }
-      // Publish only the rewrite. The CHECK constraint on published_messages
-      // enforces author_id NULL exactly when the message is anonymous.
-      const { rows: published } = await client.query(
-        `INSERT INTO published_messages
-           (group_id, author_id, text, is_anonymous, is_controller, attachment_id, reply_to_id)
-         VALUES ($1, $2, $3, $4, false, $5,
-                 (SELECT id FROM published_messages WHERE id = $6 AND group_id = $1))
-         RETURNING id`,
-        [
-          raw.group_id,
-          raw.is_anonymous ? null : raw.author_id,
-          raw.rewritten_text,
-          raw.is_anonymous,
-          raw.attachment_id ?? null,
-          raw.reply_to_id ?? null,
-        ],
-      );
-      // The real author is never notified, even of a self-mention, and the
-      // notification does not name the sender.
-      await notifyMentions(client, raw.group_id, published[0].id, raw.rewritten_text, raw.author_id);
-      await client.query(
-        `UPDATE raw_messages
-         SET status = 'accepted', published_message_id = $2,
-             decided_at = now(), decided_by = $3
-         WHERE id = $1`,
-        [raw.id, published[0].id, req.user!.id],
-      );
-      // The sender learns it was published (only they get this, so it
-      // never reveals who wrote an anonymous message).
-      await client.query(
-        `INSERT INTO notifications (recipient_id, type, ref_id, group_id)
-         VALUES ($1, 'message_published', $2, $3)`,
-        [raw.author_id, raw.id, raw.group_id],
-      );
-      return published[0].id as string;
+      return publishRewrite(client, raw, req.user!.id);
     });
     res.json({ id: messageId, status: 'accepted', published_message_id: publishedId });
   });

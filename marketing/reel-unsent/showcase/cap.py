@@ -95,8 +95,8 @@ async def open_app(pw, who=None, start="/login", view=None):
     if who:
         email, password = ACCOUNTS[who]
         # Field positions on the login screen (Runs 118-125 layout, 390x815).
-        await app.tap(195, 255, wait=300)
-        await app.type(email, 10)
+        await app.tap(195, 255, wait=900)
+        await page.keyboard.insert_text(email)
         await page.wait_for_timeout(600)
         await app.tap(180, 344, wait=900)
         await page.keyboard.insert_text(password)  # obscured fields drop typed keys
@@ -402,6 +402,17 @@ async def ux_after(pw):
     await app.snap("uxnew_05_groups_empty")
     await app.go("/feed", wait=3000)
     await app.snap("uxnew_06_interests")
+    await b.close()
+
+
+@step
+async def beta(pw):
+    """Free beta Premium, end to end in the live app."""
+    b, app = await open_app(pw, "newuser")
+    await app.go("/premium", wait=3500)
+    await app.snap("beta_01_offer")
+    await app.tap(195, 427, wait=2500)  # Start free beta
+    await app.snap("beta_02_started", wait=600)
     await b.close()
 
 

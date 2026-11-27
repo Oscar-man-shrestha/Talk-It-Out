@@ -60,7 +60,10 @@ Future<bool> confirmAndBlock(
     await ref.read(discoveryRepositoryProvider).block(userId);
     _refreshAfterSafetyChange(ref, userId);
     messenger.showSnackBar(
-      SnackBar(backgroundColor: Brand.ink, content: Text('$first is blocked.')),
+      SnackBar(
+        backgroundColor: Brand.accent,
+        content: Text('$first is blocked.'),
+      ),
     );
     return true;
   } on RepositoryException catch (e) {
@@ -81,13 +84,121 @@ Future<void> unblockPerson(
     _refreshAfterSafetyChange(ref, userId);
     messenger.showSnackBar(
       SnackBar(
-        backgroundColor: Brand.ink,
+        backgroundColor: Brand.accent,
         content: Text('${name.split(' ').first} is unblocked.'),
       ),
     );
   } on RepositoryException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
+}
+
+/// "Report account" (Run 149, `API.md` 86): pick a reason. The person is
+/// never told who reported; enough reports give the account a strike.
+Future<bool> showReportAccountSheet(
+  BuildContext context,
+  WidgetRef ref,
+  String userId,
+  String name,
+) async {
+  final reason = await showModalBottomSheet<AccountReportReason>(
+    context: context,
+    backgroundColor: Brand.canvas,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Column(
+        key: const ValueKey('report-account-sheet'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 2),
+            child: Text(
+              'Report ${name.split(' ').first}',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: Brand.ink,
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 2, 20, 8),
+            child: Text(
+              "Why are you reporting this account? They aren't told who reported. Accounts that break the rules are suspended and then banned.",
+              style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
+            ),
+          ),
+          for (final r in AccountReportReason.values)
+            ListTile(
+              key: ValueKey('report-account-${r.id}'),
+              title: Text(r.label),
+              trailing: const Icon(PhosphorIconsRegular.caretRight),
+              onTap: () => Navigator.of(ctx).pop(r),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  if (reason == null || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(discoveryRepositoryProvider).reportUser(userId, reason);
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: Brand.accent,
+        content: Text(
+          'Thanks for reporting. Our safety checks will look at this account. You can also block them.',
+        ),
+      ),
+    );
+    return true;
+  } on RepositoryException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    return false;
+  }
+}
+
+/// Pick why a comment is reported (Run 149). Null when cancelled.
+Future<String?> pickCommentReportReason(BuildContext context) {
+  return showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: Brand.canvas,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+            child: Text(
+              'Report comment',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: Brand.ink,
+              ),
+            ),
+          ),
+          for (final r in ReportReason.values)
+            ListTile(
+              key: ValueKey('report-comment-${r.id}'),
+              title: Text(r.label),
+              trailing: const Icon(PhosphorIconsRegular.caretRight),
+              onTap: () => Navigator.of(ctx).pop(r.id),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
 }
 
 /// "Report question": pick a reason; the question disappears for you at
@@ -109,7 +220,7 @@ Future<bool> showReportQuestionSheet(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 18, 20, 2),
             child: Text(
               'Report question',
@@ -120,7 +231,7 @@ Future<bool> showReportQuestionSheet(
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 2, 20, 8),
             child: Text(
               "Why are you reporting it? The author isn't told who reported.",
@@ -148,7 +259,7 @@ Future<bool> showReportQuestionSheet(
     ref.invalidate(forYouProvider);
     messenger.showSnackBar(
       SnackBar(
-        backgroundColor: Brand.ink,
+        backgroundColor: Brand.accent,
         content: Text(
           reason == ReportReason.selfHarm
               ? "Thanks for reporting. If someone is in danger, contact local emergency services now."
@@ -156,7 +267,7 @@ Future<bool> showReportQuestionSheet(
         ),
         action: SnackBarAction(
           label: 'Undo',
-          textColor: Colors.white,
+          textColor: Brand.onAccent,
           onPressed: () async {
             await repo.withdrawReport(postId);
             ref.invalidate(feedProvider);
@@ -204,7 +315,7 @@ class BlockedPeopleScreen extends ConsumerWidget {
           ),
         ),
         data: (people) => people.isEmpty
-            ? const Center(
+            ? Center(
                 child: Padding(
                   padding: EdgeInsets.all(32),
                   child: Text(
@@ -222,7 +333,7 @@ class BlockedPeopleScreen extends ConsumerWidget {
                         backgroundColor: Brand.accentSoft,
                         child: Text(
                           p.initials,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Brand.accentInk,
                             fontWeight: FontWeight.w700,
                           ),

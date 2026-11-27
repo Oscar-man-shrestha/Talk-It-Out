@@ -12,11 +12,11 @@ Rules for this file:
 
 ## Status Snapshot
 
-**Last updated:** 2026-11-28 (IST, Run 129: first-time experience redesigned with Stitch)
+**Last updated:** 2026-11-29 (IST, Run 157: voice typing 8–10x faster (Whisper-only, LLM off the GPU when idle), one theme toggle. Run 156: neural NLP engine, Rephrase, translation, answer summaries, trending, top helpers, polish. Run 155: two-account, two-device end-to-end test passed; seven bugs fixed. Run 154: voice typing rebuilt (auto-detect, punctuation), same-size photo frames. Run 153: wide-screen chat and profile, Instagram-size photos, readable tooltips, Malayalam and Nepali voice typing. Run 152: real light/dark themes, motion, website with real screenshots. Run 151: cinematic Apple-style home page. Run 150: minimal home page redesign. Run 149: safety pipeline with strikes and bans, AI labels, reports, Accept all, dark mode, quick tour, voice typing, Premium extras, 3D website)
 **Current phase:** Complete; all four test suites green. Run 105's fixes are pushed and `stack-ci` is green; `backend-ci` is green again as of `b6758f8` (Run 107; confirmed in Run 108), including the Docker smoke test. Verified end to end in Run 101: Postgres, Express backend, Python worker with a local Qwen2.5-3B model (Ollama), and the Flutter web app all run together, now with live updates. Every visible control does something real, including review history, comment moderation and photos in chat. `npm run check:live` passes 75/75 including real AI rewrites. Branch `temp/project-completion-run070`.
 **Overall status:**
 The repo is a three-layer product: Flutter client (`lib/`), Express/PostgreSQL backend (`backend/`), and a Python rewrite worker (`pipeline/`). Feature-first Flutter structure, Riverpod repositories (mock vs API via `USE_MOCK`), GoRouter review-route guards, and `RawMessage` isolation remain intact. Screens are wired to the backend (Run 071 onward). Rewrites run on a local Qwen2.5-3B model through Ollama (Run 081). Run 110 made rewrites faster and more reliable (model kept warm while the worker runs; one corrected attempt when a rewrite drops meaning) and fixed three review/profile display bugs. Latest gates are in Run 110: Flutter 170, pipeline 167, live check 84/84 (backend source unchanged since Run 105: 300).
-**Next step:** Push the Run 128 commits so PR #3 (`temp/project-completion-run070` into `main`) carries Runs 112-127 and the merged `fix/backend-auth-ui-cleanup` work (waiting on the user's OK). Then review and merge PR #3 (the user decides when). Premium still needs the founder's Razorpay and store accounts before it can take money. Open decisions D23 to D26 still need the user's answer.
+**Next step:** Payments wait for a PAN: Razorpay asks for one even before test keys (checked 2026-11-28). With a PAN, run `backend/scripts/razorpay-test-setup.mjs` with test keys and test a payment end to end; the free beta keeps Premium usable until then. Then review and merge PR #3 (the user decides when). Open decisions D23 to D26 still need the user's answer.
 **Blockers:** None. Reset codes are emailed through Gmail SMTP from the project's own account, talkitoutapp.mail@gmail.com (verified 2026-11-14 with `npm run mail:test`).
 6. Run 039 restored the My Messages status-only privacy contract: the screen now renders only `MyMessageStatus` records and permitted timestamp/anonymity metadata. Focused widget coverage verifies all three statuses, the loading/empty/error states, and absence of the previous content, review metadata, rejection feedback, and unsupported actions.
 7. Run 059 diagnosed post-overhaul frontend regressions: Alerts renders fixed demo cards rather than notification records and exposes prohibited rewrite/rejection-detail actions; Profile is seeded, local-only demo state; authentication contains demo personas and mock credential substitution; and the visible Groups chrome includes static promotional copy. The profile/feed share affordances are not implemented.
@@ -71,7 +71,7 @@ The repo is a three-layer product: Flutter client (`lib/`), Express/PostgreSQL b
 
 Status values: `Not started` / `In progress` / `Done` / `Blocked`
 
-**Quality gates (latest known):** Run 129 (local): Flutter 223 passed, analyze 0, format clean. Run 128: backend 329, pipeline 200. Run 129 is not committed or pushed yet.
+**Quality gates (latest known):** Run 130 (local): Flutter 224 passed, analyze 0, format clean; backend 332 passed (49 files), type-check and lint clean. Run 128: pipeline 200.
 
 **Pipeline notebook handoff:** Kaggle GPU environment verified with vLLM serving Qwen2.5-3B-Instruct (0 hijacks on adversarial probes). End-to-end claim/rewrite/result cycle against live backend verified (Run 057).
 
@@ -108,6 +108,8 @@ Items the user should confirm. Agents add rows here when they make an assumption
 | D24 | Whether blocking affects groups both people are already in | It does not: groups are moderated by the controller, and hiding a person's named messages would make their anonymous ones easier to guess. Blocking covers search, suggestions, feed, comments, profiles and adding to groups | Open | |
 | D25 | Minimum age | 18+ in the terms, privacy policy and on Register (workplace app; avoids India's DPDP parental-consent rules for under-18s) | Open | |
 | D26 | Who can create invite links | Controllers only; links default to 7 days; anyone with a link joins as a contributor | Open | |
+| D27 | Strike thresholds and what counts as a serious violation (Run 149) | Serious violation (hate, threat, scam, harmful promotion, sexual) = 3 points, spam or 5 community reports = 2; over 90 days 3+ = 24 h suspension, 6+ = 7 days, 9+ = permanent ban. Rule-based detection, so a rare false positive can suspend someone; there is no appeal or admin unban screen yet (unban by clearing `banned_at`/`suspended_until` in the database) | Open | |
+| D28 | Bulk approve (was out of scope) | The user asked for it explicitly in Run 149, twice. "Accept all" publishes only ready rewrites after a confirm dialog; AGENTS.md section 4 updated | Resolved | User decision, Run 149 |
 | D19 | Prompt-injection defense for the model layer | Delimiters + system-prompt data rule + deterministic validation; verified on Kaggle with Qwen2.5-3B-Instruct (0 hijacks across all 4 synthetic probes; manual review confirmed safe) | Resolved | Delimiters and data-only system prompt verified empirically against real model |
 
 ---
@@ -4241,3 +4243,954 @@ _The entries below were written on the branch `fix/backend-auth-ui-cleanup` (Mit
   - [x] Anonymity disclosure wording unchanged and shown on the welcome and groups-empty screens
   - [x] No "show original" UI; no RawMessage outside review
   - [x] No secrets in the repo (the Stitch key is only in the user's Claude config)
+
+
+### Run 130: Free beta Premium (no PAN); Razorpay test-mode attempt
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Feature (Premium billing, backend + app; the user asked for it)
+- **Prompt / task:** "do for razor also test", then "dont have pan"; chose "Free beta Premium".
+- **Result:** Completed
+- **Summary:**
+  - **Razorpay test mode:** blocked without a PAN. Razorpay's new sign-up (`easy.razorpay.com`) asks for a business or personal PAN first, and opening `dashboard.razorpay.com` while signed in redirects back to that step; no skip or test-mode option. Razorpay's docs say test keys need no KYC, but the account cannot be created without a PAN. Added `backend/scripts/razorpay-test-setup.mjs` (asks for test keys, refuses live keys, creates or reuses the ₹99 monthly plan through Razorpay's API, writes `RAZORPAY_*` to the gitignored `backend/.env`) for when a PAN exists.
+  - **Free beta Premium (API.md 76):** each account can turn Premium on free, once, for `PREMIUM_BETA_DAYS` (default 30, 0 = off, max 365).
+    - Backend: migration `030_premium_beta.sql` (provider `beta`); `GET /billing/beta` -> `{available, days, used}`; `POST /billing/beta` -> 201 entitlements (`provider: "beta"`, `status: "cancelled"`, `will_renew: false`), `503 beta_off`, `409 beta_used` (even after it ends), `409 already_premium`; an advisory lock stops double grants. Config and `.env.example` documented.
+    - App: a "Free during beta · ₹0" card with "Start free beta" above the price on the Premium screen; "You're Premium · Free beta until {date}" afterwards; the mock (demo) supports it. On the web, while Razorpay is not set up, the ₹99 card says "Paid plans open soon. Until then, try Premium free in the beta." instead of a button that cannot work.
+  - Checked live (rebuilt web app, new local test account): the beta card shows, tapping it turns Premium on, and the server stored `beta | cancelled | 2026-12-28`.
+- **Files created:** `backend/migrations/030_premium_beta.sql`, `backend/test/premium-beta.test.ts` (3 tests), `backend/scripts/razorpay-test-setup.mjs`
+- **Files modified:** backend `src/{config,premium}.ts`, `src/routes/{billing,index}.ts`, `.env.example`, `test/validation-sweep.test.ts`; app `lib/core/api/endpoints.dart`, `lib/core/strings/app_strings.dart`, `lib/features/premium/{data/billing_repository,premium_providers,premium_screen}.dart`, `test/premium_test.dart` (1 test); `API.md` (76); `marketing/reel-unsent/showcase/cap.py`; `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** backend `tsc` and `eslint` clean, `vitest run` 332 passed (49 files); `dart format` 0 changed, `flutter analyze` 0 issues, `flutter test --concurrency=2` 224 passed; `npm run migrate` applied 030 locally.
+- **Assumptions / decisions:** 30 days, once per account, no renewal; a paid subscription later takes over without changes. Anonymity, rewrites and moderation stay free for everyone.
+- **Issues / blockers / known bugs:** real payments need a PAN (no compliant way around it); the Groups-page Premium promo still shows the ₹99 price rather than the beta.
+- **Hard-rules check:**
+  - [x] Anonymity, rewrite and moderation are not paid features
+  - [x] No secrets in the repo; no payment data stored
+  - [x] Anonymity checkbox and disclosure unchanged
+
+
+### Run 131: Stitch prompt for every screen
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Docs (design brief; no code changed)
+- **Prompt / task:** "give detailed prompt so that i can give to stitch so that it generate the ui/ux for everything."
+- **Result:** Completed
+- **Summary:** Wrote `marketing/stitch/STITCH_PROMPT.md`:
+  - a master brief: the product, the bold monochrome tokens from `lib/app/theme.dart`, Inter, Phosphor icons, the black hero and compact bars, and the four states per screen;
+  - the hard rules restated for the designer: no "show original", "Anonymous user", the checkbox right before Send with the exact disclosure, Accept/Reject only, no feed anonymity, no optimistic publish, advisory relevance, and no out-of-scope controller features;
+  - 31 per-screen prompts that match the router (splash to Premium beta, plus a states board and the desktop sidebar);
+  - seed content from the mock data.
+- **Files created:** `marketing/stitch/STITCH_PROMPT.md`
+- **Files modified:** `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** none (no code changed, so the gates were not run)
+- **Assumptions / decisions:** the user generates screens in Stitch one at a time; the results are a reference, not a redesign mandate (no app redesign started).
+- **Issues / blockers / known bugs:** none
+- **Hard-rules check:**
+  - [x] The prompt keeps every privacy and anonymity rule and lists the out-of-scope features as "do not design"
+  - [x] No secrets in the repo
+
+
+### Run 132: Whole app restyled to the user's Stitch export
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI (visual restyle; the user asked for it)
+- **Prompt / task:** "check this design as a reference and make it accordingly … all routes (all pages) should look similar like theme and all" (`~/Downloads/stitch_talk_it_out_app.zip`: Feed, Alerts, Group chat, Review detail, Create group, Premium, Settings).
+- **Result:** Completed
+- **Summary:**
+  - The export keeps the monochrome tokens but swaps the black headers for a **clean editorial header**: white, a hairline below, a grey caption over a large dark title, and a round grey back button. Applied in the shared pieces so every route follows:
+    - `LargeTitleHeader` (all four tabs);
+    - `AppBarTheme` plus `actionIconTheme` (every `AppBar` and `BackButton`);
+    - `StitchPageHeader`, `ChatHeader`, and the hand-built bars on Post detail, Review queue and Review detail;
+    - a new `lib/core/ui/back_disc.dart`.
+  - Palette moved from cream to the export's zinc neutrals: canvas white, `muted` #F4F4F5, border #E4E4E7, and a new `Brand.soft` #FAFAFA for the chat background and unread rows. Phone page padding went from 12 to 16.
+  - Screens matched to their mockups:
+    - **Chat composer:** message field, then the disclosure, then the "Anonymous message" checkbox immediately before Send. The Send button has a 12 px radius.
+    - **Alerts:** rows with tinted icon discs, unread rows on soft grey with a dot, sentence-case labels.
+    - **Create group:** the black "You become the Controller" notice.
+    - **Settings:** sentence-case section titles.
+    - **Review detail:** a grey "Original (only you can see this)" panel and a white "AI rewrite (what the group will see)" card with a black left edge.
+    - **Feed:** pill chips and 20 px cards.
+    - **Premium:** a gold-tinted free beta card and a light bar with a close disc.
+  - Checked in a fresh mock web build (headless screenshots of 15 routes as Priya).
+- **Files created:** `lib/core/ui/back_disc.dart`
+- **Files modified:**
+  - `lib/app/theme.dart`
+  - `lib/core/ui/{brand,large_title_header,stitch_chrome,page_padding}.dart`
+  - `lib/features/groups/{chat_header,group_chat_screen,create_group_screen}.dart`
+  - `lib/features/{feed/feed_screen,feed/post_detail_screen,notifications/notifications_screen,profile/profile_screen,profile/settings_screen}.dart`
+  - `lib/features/review/{review_queue_screen,review_detail_screen}.dart`
+  - `lib/features/premium/{premium_screen,premium_tools_screens}.dart`
+  - `test/responsive_layout_test.dart` (phone padding 12 to 16)
+  - `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** `dart format` clean, `flutter analyze` 0 issues, `flutter test --concurrency=2` 224 passed; `flutter build web` (mock) succeeded.
+- **Assumptions / decisions:**
+  - The export covers 7 screens; the other routes take the same look through the shared header, back button and tokens rather than per-screen mockups.
+  - The disclosure sits just above the checkbox-and-Send row (the export puts it below) so `privacy_ui_test` keeps the disclosure before Send.
+  - This replaces the Run 089 cream touches and the Run 124/125 black headers, at the user's request.
+- **Issues / blockers / known bugs:**
+  - Some inner bars still show the small "TALK IT OUT" caption where the export uses a context caption (such as the group name).
+  - The Feed keeps its underline For you/Latest tabs rather than the export's segmented pill.
+  - Not committed.
+- **Hard-rules check:**
+  - [x] Anonymity checkbox sits just before Send, and the disclosure is next to it
+  - [x] No "show original" UI; Accept/Reject only; no reason field
+  - [x] The shell keeps `NavigationBar`; no `ListView` was wrapped in a width constraint
+
+
+### Run 133: Premium for every member
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Feature (backend, app, docs; the user asked: Premium for "Every member", then "make it damn good, add everything")
+- **Prompt / task:** More features for free and Premium users; Premium must be worth paying for.
+- **Result:** Completed (phases 1 and 2 of `docs/superpowers/specs/2026-11-28-premium-for-everyone-design.md`; phase 3 not started)
+- **Summary:**
+  - **Writing coach (API.md 77):** the draft in four tones (Professional, Direct, Curious, Warm), and you send the one you like. It is still rewritten and still reviewed by the controller. Named drafts only: anonymous drafts are refused (`422 tone_anonymous`), and a toned preview sent anonymously drops the tone and is rewritten again.
+  - **Daily digest (78):** one summary across all your groups: highlights, open questions, topics, what waits for review (only in groups you lead), and your own message counts. It reuses the extractive Catch up summary and never names a sender.
+  - **Your voice (78):** private stats on your own messages: approved rate, typical wait, meaning kept, anonymous count, the last 8 weeks, and your busiest groups.
+  - **Schedule send (79) and reminders (80):** "Send later" in the composer; "Remind me" in the message menu; a list of what is scheduled and what is due. A 30 s sweep in the server turns due messages into normal pending messages (rewrite, then review) and fires `reminder` notifications.
+  - **Entry points and upsells:**
+    - a digest button in the Groups header;
+    - a "Premium tools" card on the Profile;
+    - "Writing coach" and "Send later" pills in the composer, with a gold crown for free members;
+    - gold upsell sheets and teasers;
+    - an updated plan list and Premium subtitle.
+  - Nothing free was taken away; anonymity, rewrites and moderation stay free.
+- **Files created:**
+  - `backend/migrations/031_member_premium.sql`
+  - `backend/src/routes/memberPremium.ts`
+  - `backend/test/member-premium.test.ts` (5 tests)
+  - `lib/features/premium/data/member_premium.dart`
+  - `lib/features/premium/member_premium_screens.dart`
+  - `test/member_premium_test.dart` (6 tests)
+  - `docs/superpowers/specs/2026-11-28-premium-for-everyone-design.md`
+- **Files modified:**
+  - Backend:
+    - `src/routes/{groups,index}.ts`;
+    - `src/internal/pipeline.ts`: the claim uses the preview tone;
+    - `src/server.ts`: the sweep;
+    - `test/validation-sweep.test.ts`.
+  - App:
+    - `lib/app/{router,repository_providers}.dart`;
+    - `lib/core/api/endpoints.dart`, `lib/core/strings/app_strings.dart`, `lib/core/models/enums.dart` (+ regenerated `.g.dart`), `lib/core/ui/app_icons.dart` (5 icons);
+    - `lib/features/groups/{group_chat_screen,groups_screen,demo_rewriter}.dart`, `lib/features/groups/data/{group_repository,api_group_repository,mock_group_repository}.dart`;
+    - `lib/features/notifications/{notifications_screen,notification_text}.dart`;
+    - `lib/features/profile/profile_screen.dart`.
+  - `test/responsive_layout_test.dart`: the new routes, plus a Premium pass at all six sizes.
+  - `API.md` (77-80), `LOGS.md`.
+- **Dependencies added:** none
+- **Commands run and results:**
+  - Backend: `tsc` and `eslint` clean, `vitest run` 337 passed (50 files), `npm run migrate` applied 031.
+  - App: `dart format` 0 changed, `flutter analyze` 0 issues, `flutter test --concurrency=2` 236 passed, `flutter build web` (mock) OK.
+  - Headless screenshots of the digest, Your voice, the coach, send later, Scheduled, Profile tools and the plan list.
+- **Assumptions / decisions:**
+  - Premium targets every member (the user's choice).
+  - **Drafts that survive closing the app were dropped.** Saving drafts on the device would cache raw message text, which hard rule 5 forbids; drafts stay in memory as before.
+  - Phase 3 (translate, files, dark mode) is left for a later run: translate needs a new worker job kind, files need safe handling, and dark mode needs a full colour pass.
+  - Limits: 50 scheduled messages and 100 reminders per member, at most 30 days ahead.
+- **Issues / blockers / known bugs:**
+  - Not committed.
+  - The live backend on :3000 must be restarted to pick up the new routes and the sweep.
+  - The real tones come from the Python worker's existing `TONE_HINTS`; the mock shows labelled demo variations.
+- **Hard-rules check:**
+  - [x] Anonymous messages never carry a chosen tone; the digest never names senders
+  - [x] Scheduled messages go through the rewrite and controller review; nothing is published directly
+  - [x] No rewrite editing, rejection reasons, auto-approve or audit log
+  - [x] No raw text is stored on the device
+
+
+### Run 134: Voice typing
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Feature (app; the user asked for voice-to-text and voice messages)
+- **Prompt / task:** "voice to text and voice message can we add that?", then "yeah ... do that".
+- **Result:** Completed (voice-to-text); voice clips not built (see decisions)
+- **Summary:**
+  - A mic button in the contributor composer opens a listening sheet:
+    - a big mic that swells with your voice (the pulse only where ambient motion is allowed);
+    - live words as you speak;
+    - a language picker: Auto, English, Hindi, Tamil, Telugu, Bengali, Marathi, Kannada;
+    - a privacy line;
+    - Cancel or Insert.
+  - The words are added to the message box, where they can be edited. Sending stays the normal path, so the anonymity checkbox stays just before Send and the message is still rewritten and reviewed.
+  - Free for everyone.
+  - Uses the `speech_to_text` package: the platform recognizer on Android and iOS, and the Web Speech API in Chrome, Edge and Safari. Browsers without it show "not available here".
+  - Wrapped in a `Dictation` interface (`lib/core/voice/dictation.dart`) so tests use a fake.
+  - Checked in the built web app: the sheet opens and listens in headless Chromium.
+- **Files created:** `lib/core/voice/dictation.dart`, `lib/features/groups/voice_typing_sheet.dart`, `test/voice_typing_test.dart` (2 tests)
+- **Files modified:**
+  - `pubspec.yaml` / `pubspec.lock`
+  - `android/app/src/main/AndroidManifest.xml` (`RECORD_AUDIO`, the speech `RecognitionService` query)
+  - `ios/Runner/Info.plist` (microphone and speech recognition usage text)
+  - `lib/core/ui/app_icons.dart` (microphone and waveform)
+  - `lib/core/strings/app_strings.dart`
+  - `lib/features/groups/group_chat_screen.dart`
+  - `LOGS.md`
+- **Dependencies added:** `speech_to_text ^7.5.0`. Reason: speech recognition on Android, iOS and the web through one API. There is no simpler built-in way in Flutter.
+- **Commands run and results:** `dart format` 0 changed, `flutter analyze` 0 issues, `flutter test --concurrency=2` 238 passed; mock web build OK.
+- **Assumptions / decisions:**
+  - **Voice messages (audio clips) were not built.** A voice identifies the speaker, so it would break anonymity. A recording cannot be rewritten, and other members would hear the original words. This conflicts with hard rules 1 and 3.
+  - **No "send straight from the sheet" button.** Words always land in the composer, so the anonymity checkbox stays immediately before Send (rule 7).
+  - The app stores no audio or transcript (rule 5). The sheet says that the browser or phone may use its maker's speech service.
+  - Voice typing is for contributors only. The controller's announcement composer is unchanged.
+- **Issues / blockers / known bugs:**
+  - Not committed.
+  - Not tested on a real phone (no emulator on this Mac).
+  - Firefox has no speech recognition.
+- **Hard-rules check:**
+  - [x] Anonymity checkbox and disclosure unchanged, just before Send
+  - [x] No audio leaves the device through the app; no raw text cached or logged
+
+
+### Run 135: Make the new features easy to find
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI fix (the user asked: "where is the features added I cant see")
+- **Prompt / task:** The user was on desktop, in a group they control. That chat has the announcement box, which had none of the Run 133/134 tools, and the browser may also have been showing an older saved copy of the app.
+- **Result:** Completed
+- **Summary:**
+  - The wide-screen sidebar now has a "Premium tools" section (Your digest, Your voice, Scheduled) under the Premium button, with gold crowns for free members.
+  - Voice typing was added to the controller's announcement box too.
+  - The coach and Send later stay contributor-only, because controllers post announcements directly rather than through review.
+- **Files modified:** `lib/app/side_nav.dart`, `lib/features/premium/member_premium_screens.dart` (`SidebarPremiumTools`), `lib/features/groups/group_chat_screen.dart`, `LOGS.md`
+- **Commands run and results:** `flutter analyze` 0 issues, `flutter test --concurrency=2` 238 passed, mock web build OK. Desktop screenshot shows the mic in the controller box.
+- **Issues / blockers / known bugs:** Flutter web caches the app; after a rebuild, a hard refresh (Cmd+Shift+R) is needed. Not committed.
+
+
+### Run 136: Premium sidebar, live end-to-end check, better tones
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI and quality (app and pipeline; the user asked to make the sidebar "ultra premium" and to make sure every Premium feature works)
+- **Result:** Completed
+- **Summary:**
+  - **Live end-to-end check on the real stack:** a scripted run against the backend on :3000, with the Python worker on Ollama Qwen2.5-3B. **17 of 17 checks passed:**
+    - free accounts get 402s;
+    - the free beta starts;
+    - the coach refuses anonymous drafts;
+    - all four tones are rewritten by the AI (about 40 s) and the chosen one sends;
+    - the digest shows "1 to review" for the controller;
+    - Your voice counts your messages;
+    - schedule send and reminders are created and fired by the 30 s sweep (with `scheduled_sent` and `reminder` notifications), and the controller gets the scheduled message for review.
+  - **Tone quality (pipeline):** the first run showed "direct" and "empathetic" barely changing the text. After stronger hints, the first "warm" version answered the sender instead of rewriting, and "direct" failed intent validation. The final hints:
+    - direct: short and plain, keeping every point and adding nothing;
+    - curious: ends with one constructive question;
+    - warm: written as the sender, opens with appreciation, uses "I" statements.
+
+    Two more live runs gave four clearly different, valid rewrites. One pipeline test pinned the old hint wording and was updated. The worker was restarted with the new hints.
+  - **Sidebar redesign (Flutter; three.js and GSAP do not apply to a Flutter canvas app, so the motion is built with Flutter animations):**
+    - a black selection pill that slides between sections (320 ms ease-out);
+    - hover washes and a nudge on the icons;
+    - a logo whose glow breathes (gold once Premium is on), plus a "PRO" chip;
+    - a black "Get Premium" card with a gold glow and a sweeping gold sheen, and a gold "Try free for 30 days" button; once Premium is on, a calm gold "Premium is on" card;
+    - Premium tools shown as icon tiles with subtitles and hover;
+    - the account row with a gold ring for Premium members.
+
+    Endless motion only runs where `Motion.ambientAllowed` says so. The whole column scrolls if the window is short. The Groups promo copy now names the new features.
+- **Files modified:**
+  - `lib/app/side_nav.dart` (rewritten; keys `side-nav-$i` and `sidebar-premium` kept)
+  - `lib/features/premium/member_premium_screens.dart` (sidebar tools)
+  - `lib/core/strings/app_strings.dart`
+  - `pipeline/talkitout_pipeline/rewrite.py` (`TONE_HINTS`), `pipeline/tests/test_rewrite.py`
+  - `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** pipeline `pytest` 200 passed; `flutter analyze` 0 issues; `flutter test --concurrency=2` 238 passed; mock web build OK. Desktop screenshots of the sidebar, free and Premium.
+- **Assumptions / decisions:** No three.js or GSAP. The app renders on a Flutter canvas, so web JS animation libraries cannot drive its widgets, and they would not work on Android and iOS.
+- **Issues / blockers / known bugs:**
+  - A 3B model's tones still vary from run to run; the validator rejects bad ones as "could not word this one".
+  - Not committed.
+
+
+### Run 137: Voice typing in Brave; tighter chat and message box
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI fixes (the user asked why voice typing said it "needs a connection", and about too much empty space in the chat and the message box)
+- **Result:** Completed
+- **Summary:**
+  - **Voice typing in Brave:** Brave ships the browser's speech-to-text feature (the Web Speech API) but blocks the Google service behind it, so every attempt ends with a "network" error. The app now:
+    - detects Brave (`navigator.brave`, through `dart:js_interop`; a stub on other platforms) and says so before listening;
+    - turns the "network" error into a clear message (privacy browsers block it; use Chrome, Edge or Safari, or the phone app);
+    - shows the reason in the sheet's text box under a short "Voice typing stopped" title.
+  - **Chat width:** on wide screens the chat column grows from 860 to 1040 px (at least 24 px each side), and bubbles from 640 to 720 px.
+  - **Message box:** "Preview AI wording", "Writing coach" and "Send later" now sit in one row of pills, with "Rewritten for tone, then reviewed" at the end when there is room. That removes a whole row. Preview carries no crown (it is free).
+  - The disclosure and the "Anonymous message" checkbox still sit just before Send.
+- **Files created:** `lib/core/voice/browser_check.dart`, `browser_check_stub.dart`, `browser_check_web.dart`
+- **Files modified:** `lib/core/voice/dictation.dart`, `lib/features/groups/voice_typing_sheet.dart`, `lib/features/groups/group_chat_screen.dart`, `lib/core/strings/app_strings.dart`, `test/voice_typing_test.dart`, `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** `flutter analyze` 0 issues; `flutter test --concurrency=2` 238 passed; mock web build OK. Desktop screenshot of the chat.
+- **Issues / blockers / known bugs:** Brave cannot do voice typing at all; that is Brave's choice, not something the app can change. Not committed.
+
+
+### Run 138: Chat and message box fit every screen size
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI fix (the user asked to remove the empty space and make the chat and typing box look good on phones, laptops and PCs)
+- **Result:** Completed
+- **Summary:**
+  - Checked the chat at four sizes: phone 390, tablet 820, laptop 1280 and desktop 1920.
+  - **Message box:**
+    - flat, with no card inside the white bar (it was framed twice);
+    - on wide screens it lines up exactly with the message column;
+    - phones keep a 10 px gutter and tighter top and bottom spacing;
+    - the tool pills stay on one line on every device. On narrow screens they are short ("Preview", "Coach", "Later") and scroll sideways if needed, instead of wrapping onto a second row;
+    - the disclosure spacing is tightened. It stays above the "Anonymous message" checkbox, which sits just before Send.
+  - The chat column already widened to 1040 px in Run 137.
+  - `test/member_premium_test.dart` now scrolls a tool into view before tapping it.
+- **Files modified:** `lib/features/groups/group_chat_screen.dart`, `test/member_premium_test.dart`, `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** `flutter analyze` 0 issues; `flutter test --concurrency=2` 238 passed (one failure found on the way, the off-screen tap, and fixed); mock web build OK; screenshots at four sizes before and after.
+- **Issues / blockers / known bugs:** The Mac was swapping heavily (10 GB swap, Ollama holding 2 GB), so analyze took 18 minutes once. Not committed.
+
+
+### Run 139: The live app has everything
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Ops and verification (the user asked: "update everything in live app, why working in demo?")
+- **Result:** Completed
+- **Summary:**
+  - The live web app (`build/web-live`, :52001, real backend) had last been built before Runs 132–138. It is now rebuilt from the same code as the demo, with `GOOGLE_CLIENT_ID` read from `backend/.env`, so "Continue with Google" shows.
+  - Checked in the live app, signed in as the local Priya account:
+    - groups, alerts, the feed and the profile show real data;
+    - the free beta was started for Priya (local test data; until 28 Dec 2026);
+    - the digest shows "2 to review" in Dashboard improvements;
+    - Your voice shows her real stats;
+    - the writing coach in "Q3 launch plan" returned four real AI rewrites.
+  - Backend ready, the worker running, no pending migrations.
+  - New `tool/build_web.sh [live|mock|all]` rebuilds the live app and/or the demo in one step. It never prints the Google client id.
+  - **Correction to Run 138:** the short phone labels ("Coach", "Later") were not applied; the edit did not match after formatting. Only "Preview" is shortened on narrow screens. The full labels fit on a 390 px phone (seen in the live screenshot), and narrower screens scroll the row sideways.
+- **Files created:** `tool/build_web.sh`
+- **Files modified:** `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** live web build OK; `bash -n tool/build_web.sh` OK; headless tour of the live app (14 screenshots).
+- **Issues / blockers / known bugs:**
+  - A real Google sign-in was not clicked through (it needs the user's Google account). `http://localhost:52001` must be an authorized JavaScript origin of the OAuth client.
+  - Not committed.
+
+
+### Run 140: Google sign-in 400 on the local live app (diagnosis)
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Diagnosis (the user saw Google's "400. That's an error … malformed" page after clicking Continue with Google)
+- **Result:** Cause found; the fix is in Google Cloud Console (the user's account)
+- **Summary:** Loading `http://localhost:52001/#/login` and `http://127.0.0.1:52001/#/login` in a clean Chromium shows that Google's button request returns `403`, with the Google Identity Services console error "The given origin is not allowed for the given client ID". The OAuth Web client in `backend/.env` does not list the local addresses as Authorized JavaScript origins, so Google's popup ends on the generic 400 page.
+  - Fix (user): Google Cloud Console → APIs & Services → Credentials → the OAuth 2.0 Web client → Authorized JavaScript origins. Add `http://localhost:52001`, `http://127.0.0.1:52001`, `http://localhost` and `http://localhost:52000`, save, and wait a few minutes.
+  - Brave may also block Google's sign-in cookies; if it still fails after that, try Chrome or allow cookies for accounts.google.com.
+- **Files modified:** `LOGS.md`
+- **Commands run and results:** headless check of the live login page (both addresses): GSI button 403, origin not allowed.
+- **Issues / blockers / known bugs:** Needs the user's Google Cloud change; no code change needed. Not committed.
+
+
+### Run 141: Google sign-in origins added in Google Cloud
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5), in the built-in browser where the user was signed in to Google Cloud
+- **Phase:** Ops (the user asked: "you do it, control it from browser")
+- **Result:** Completed (localhost works now; the 127.0.0.1 address was still being applied by Google)
+- **Summary:**
+  - The app's OAuth client is "Talk It Out web" in project "handoff" (number 779936109393; matched against `backend/.env` without printing the id).
+  - It already listed `http://localhost:52001`, `http://127.0.0.1:52001` and `http://localhost:8080`, apparently not yet in effect. Added `http://localhost` and `http://localhost:52000` and saved, keeping the existing three. No redirect URIs were added.
+  - A slip during editing (an empty redirect field and a doubled entry) was fixed before saving.
+  - Re-check right after saving: Google's button now loads for `http://localhost:52001` (HTTP 200, no origin error). `http://127.0.0.1:52001` still returned 403; Google says changes take 5 minutes to a few hours.
+- **Files modified:** `LOGS.md`
+- **Issues / blockers / known bugs:** A real Google sign-in has not been clicked through (the user's account). Use `http://localhost:52001`. Not committed.
+
+
+### Run 142: Calmer sidebar; full live test of free and Premium; harsh messages never published word for word
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI and quality (the user said the sidebar looked congested and asked to make sure every free and Premium feature works)
+- **Result:** Completed
+- **Summary:**
+  - **Sidebar:** three calm blocks instead of six. Slightly wider (280 px), larger nav items with more space, and thin dividers between the brand, the sections and the account.
+    - "New group" is now a quiet outlined button, so the only black block is the selected section.
+    - Free members see one "Get Premium" card with the gold sheen.
+    - Premium members see one gold "Premium · Active" panel with Your digest, Your voice and Scheduled inside (the separate tools list and the "Premium is on" card are gone).
+  - **Live free test** (new script, against the real backend with the AI on Ollama): 26 checks:
+    - register, log in, create a group, invite and accept, invite link;
+    - the free preview, sending named and anonymous messages, withdraw, nothing published before review;
+    - the AI rewrite, the controller sees the anonymous sender, accept and reject, the rewrite published instead of the original, My messages status only;
+    - reactions, chat search, Catch up, notifications with no reason, the unread count;
+    - asking, answering and liking in the feed, the author named, feed search, a group from a post, leaving a group.
+
+    The first run failed one check, a real bug (below); after the fix, two runs in a row passed 26 of 26.
+  - **Bug found and fixed (pipeline):** "This deadline is ridiculous and nobody planned it properly." was published word for word. Probing the worker showed why:
+    - the first rewrite dropped "nobody" and was rightly rejected;
+    - the "keep the negative" retry answered by copying the harsh original, and nothing caught a copy coming out of a non-echo retry.
+
+    Now, after any retry, a word-for-word copy of a rough message gets one last, warmer try (temperature at least 0.5, then 0.8). If the model still copies, a deterministic `soften()` swaps the rough words for calm ones ("ridiculous" to "unrealistic", "sick of" to "frustrated with" and so on), keeping every fact and negative, and only if the result passes the same checks. The worker was restarted.
+  - **Live Premium test:** 17 of 17 again.
+- **Files modified:**
+  - `lib/app/side_nav.dart`
+  - `lib/features/premium/member_premium_screens.dart`
+  - `pipeline/talkitout_pipeline/rewrite.py`
+  - `pipeline/tests/test_rewrite_quality.py` (2 tests updated, 4 added)
+  - `LOGS.md`
+- **Dependencies added:** none
+- **Commands run and results:** pipeline `pytest` 204 passed; `flutter analyze` 0 issues; `flutter test --concurrency=2` 238 passed; `tool/build_web.sh all` built both apps; sidebar screenshots, free and Premium.
+- **Issues / blockers / known bugs:** The 3B model's wording still varies run to run. Not committed.
+
+
+### Run 143: Voice typing that works everywhere, better photo uploads, resume to profile
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Feature (app, backend, pipeline; the user asked for "voice to text … best of the best", better image uploads, and a resume upload that fills the profile; downloads approved: "Yes, download")
+- **Result:** Completed
+- **Summary:**
+  - **Voice typing, rebuilt on local Whisper:**
+    - The app records with the microphone (`record` package: WebM/Opus in browsers, M4A on phones, WAV as a fallback).
+    - The backend relays the audio to the new local assist service, where faster-whisper "small" (int8, CPU) transcribes it. The words land in an editable box ("Check your words") and then in the composer.
+    - It works in every browser, Brave and Firefox included, and on phones; no Google speech service is involved.
+    - Eight language choices (Auto, English, Hindi, Tamil, Telugu, Bengali, Marathi, Kannada), a live level orb, a timer, and a 2-minute cap.
+    - The old browser-only `speech_to_text` path, its Brave detection and the Android/iOS speech-recognizer entries were removed.
+    - Found and fixed on the way: the recorder came from an auto-disposing provider that was only read, which could dispose it mid-recording. The sheet now owns it through `voiceRecorderFactoryProvider`.
+    - Checked in a real browser: headless Chromium with a fake microphone playing a spoken sentence, against the live app. It transcribed exactly.
+  - **Photos:**
+    - Phones can now pick at all (before, the picker was web-only and returned nothing on Android and iOS): camera or library, through `image_picker`, shrunk on the device to at most 2048 px JPEG 85.
+    - Web: drag a photo onto the page or paste it with Cmd/Ctrl+V; big ones are shrunk to JPEG in the browser.
+  - **Resume to profile:**
+    - A "Fill your profile from your resume" tile on the Profile takes a PDF or DOCX (`file_picker`, at most 5 MB).
+    - The assist service extracts the text (pypdf / python-docx) and asks the local model for JSON. `clean_resume()` keeps only facts that appear in the resume text (invented skills, companies and schools are dropped), normalises dates for API 29–30, and marks an open "Present" role as current.
+    - A review sheet shows everything ticked; existing items are never replaced unless ticked ("Replaces …"), and duplicates are shown as "Already on your profile". Only ticked items are saved through the existing profile endpoints.
+    - Live: a sample resume came back with the headline, location, 7 skills, both jobs with dates and the degree, in about 30–60 s.
+  - **New local assist service** (`pipeline/talkitout_pipeline/assist_server.py`, port 8765): stdlib HTTP on 127.0.0.1, the worker's `X-Pipeline-Key`, no database. The speech model loads on first use and unloads after 5 idle minutes. Logs carry sizes, durations and codes only.
+  - Backend `POST /me/transcribe` and `POST /me/resume` (`src/routes/assist.ts`; `ASSIST_URL`; per-member rate limits). Documented in API.md 81, the pipeline contract and `.env.example`.
+  - `tool/run_assist.sh` starts the service.
+- **Files created:**
+  - `pipeline/talkitout_pipeline/assist_server.py`, `pipeline/tests/test_assist.py` (7 tests)
+  - `backend/src/routes/assist.ts`, `backend/test/assist.test.ts` (3 tests)
+  - `lib/core/assist/assist_repository.dart`
+  - `lib/core/voice/recorder.dart`, `recorder_path_io.dart`, `recorder_path_stub.dart`
+  - `lib/core/utils/image_drop.dart`, `image_drop_web.dart`, `image_drop_stub.dart`
+  - `lib/features/profile/resume_import.dart`, `test/resume_import_test.dart` (2 tests)
+  - `tool/run_assist.sh`
+- **Files modified:**
+  - App:
+    - `lib/features/groups/voice_typing_sheet.dart` (rewritten), `group_chat_screen.dart`, `chat_image.dart`
+    - `lib/features/profile/profile_screen.dart`
+    - `lib/app/repository_providers.dart`, `lib/core/api/endpoints.dart`, `lib/core/strings/app_strings.dart`
+    - `test/voice_typing_test.dart` (rewritten)
+    - `pubspec.yaml`/`.lock`, `ios/Runner/Info.plist` (camera and photo text; the speech key removed), `AndroidManifest.xml` (the recognizer query removed)
+  - Backend: `src/config.ts`, `src/routes/index.ts`, `.env.example`, `docs/groups-pipeline-contract.md`
+  - Pipeline: `.gitignore` (`.venv-assist/`)
+  - `API.md` (81), `LOGS.md`
+  - Deleted: `lib/core/voice/dictation.dart` and `browser_check*.dart`
+- **Dependencies added:**
+  - App: `record` (microphone on every platform), `image_picker` (camera and library on phones, resizing), `file_picker` (choosing the resume).
+  - App, removed: `speech_to_text`.
+  - Pipeline (separate venv `.venv-assist`): `faster-whisper` 1.2.1, `av` pinned to below 16 (PyAV 19 broke faster-whisper's decoder), `pypdf`, `python-docx`.
+  - Model: Whisper small (Hugging Face, about 480 MB).
+- **Commands run and results:** backend `tsc`/`eslint` clean, `vitest` 340 passed; pipeline `pytest` 211 passed; `dart format` 0 changed, `flutter analyze` 0 issues, `flutter test --concurrency=2` 240 passed; `tool/build_web.sh all` OK. Live: transcription through the backend (WebM) and in the browser; a resume through the backend.
+- **Assumptions / decisions:**
+  - Voice typing and resume reading are free.
+  - Scanned (image-only) resumes are refused with a clear message; there is no OCR.
+  - No multi-image messages (one image per message, as in the API).
+- **Issues / blockers / known bugs:**
+  - The assist service must be running (`tool/run_assist.sh`); without it the app says "not running, try again".
+  - Whisper on CPU takes about 1–2 s per second of speech here.
+  - Not tested on a real phone.
+  - Not committed.
+
+
+### Run 144: Faster, more accurate voice typing; faster resume reading
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Performance (pipeline; the user said voice typing was slow and not accurate, and resume reading slow; download approved: whisper.cpp plus large-v3-turbo)
+- **Result:** Completed
+- **Summary:**
+  - Measured on this Mac (Apple M1, 8 GB RAM, 11–12 GB of swap in use, Ollama holding 2 GB): faster-whisper small on the CPU took 14 s for a 4.7 s sentence (6.3 s on MPS).
+  - **Voice typing:**
+    - Now runs on **whisper.cpp** (`brew install whisper-cpp`, 1.9.6) with **large-v3-turbo q5_0** (574 MB, `~/.cache/whisper-cpp`) on the GPU through Metal, as `whisper-server` on 127.0.0.1:8766. The assist service forwards each clip there and falls back to faster-whisper only if it is down.
+    - The encoder window is sized to the clip (`audio_ctx_for`: about 2x the clip, at least 384, in steps of 64; full window from 14 s). For a 4.7 s clip that took a warm run from 5.9 s to 1.5 s. Tighter windows (512/640 for 7.1 s) made the model repeat the last sentence, hence 2x, plus `drop_repeats()` as a safety net.
+    - Whisper's stock "thank you" on silence is dropped.
+    - Live: both test sentences were transcribed exactly. Timings were 3–6 s warm, longer while the Mac swaps.
+  - **Resume reading:**
+    - The Summary and Skills sections are now read directly (`split_sections`, `skills_from_section`).
+    - The model gets only the header, experience and education text, and answers in a compact JSON schema with no descriptions, in JSON mode (`response_format: json_object`), at temperature 0 with at most 700 tokens.
+    - Live: from 30–60 s to 14–18 s, with better output (both jobs, the current role, the degree, 7 skills, the summary as About).
+  - `tool/run_assist.sh` now starts whisper.cpp too.
+- **Files modified:** `pipeline/talkitout_pipeline/assist_server.py`, `pipeline/tests/test_assist.py` (11 tests), `tool/run_assist.sh`, `LOGS.md`
+- **Dependencies added:** Homebrew `whisper-cpp` (and its `ggml`); the model file `ggml-large-v3-turbo-q5_0.bin`.
+- **Commands run and results:** pipeline `pytest` 216 passed; live timings through the backend and the service.
+- **Issues / blockers / known bugs:**
+  - The main limit now is memory: 8 GB with the rewrite model, whisper.cpp (about 1 GB) and the browser leads to heavy swapping. A hosted Whisper would answer in under a second but would send audio off the machine (not done).
+  - Not committed.
+
+
+### Run 145: Post labels, custom interests, verified tick, find people (in progress)
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Feature (the user's five requests: crop in edit profile, labels on For You, own-words interests, a Premium verified tick plus post priority, and Find people)
+- **Result:** Partial (usage limit reached)
+- **Done:**
+  - **Backend, tested (345 passing before the last two shape updates; the affected files pass):**
+    - migration 032: `posts.kind` and `user_custom_interests`;
+    - labels on create, edit and list, and in the For You filter `?kind=`;
+    - custom interests in `GET`/`PUT /users/me/interests` (`custom`), matched in For You with the reason "Because you follow X";
+    - Premium authors get a modest For You lift (+0.08);
+    - `GET /users/discover`: same branch first, tech filters with synonyms, a reason on each result, blocked people excluded (`src/routes/discover.ts`).
+  - **App:**
+    - the `Post.kind` model, and labels through the API and demo repositories (demo posts labelled from their text);
+    - the label strip (All, Doubts, Help, Collabs, Work, Discussions) above both feed tabs, and a coloured label pill on cards;
+    - the Premium crown replaced by a blue verified seal (`PremiumBadge`) wherever it showed.
+- **Left:**
+  - a label picker on New post;
+  - an own-words interest field in the interest picker;
+  - the tick on profile headers and the sidebar;
+  - the Find people page (sidebar entry, filters) and an X-style profile post list;
+  - crop for the avatar and cover (needs a crop package);
+  - API.md 82–84; the full test runs; rebuilding the apps.
+- **Not committed.**
+
+
+### Run 146: Readable resume skills, no degree-as-job, Premium tools off the profile
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Fixes (the user sent screenshots: black skill chips with invisible text in the resume review; a Premium tools card on the profile they did not want)
+- **Result:** Completed
+- **Summary:**
+  - **Resume review skills:** ticked `FilterChip`s took the theme's black selected colour while the label stayed dark, so the text vanished. Chips now have a soft grey fill with dark text when ticked, white when not, and a dark checkmark.
+  - **Resume reading:** the model listed "B.Tech – Computer Science and Engineering · Amrita Vishwa Vidyapeetham" as a current job. `clean_resume` now drops a "job" whose title is a degree or whose company is one of the resume's schools (or a university/college name without a work title such as intern or engineer, so a "Research Intern, IIT Madras" stays). Students without jobs get the headline "<field> student at <school>".
+  - **Profile:** the Premium tools card is removed. Your digest, Your voice and Scheduled & reminders moved into **Settings → Premium** next to Chat theme and Starred, so phones (no sidebar) can still reach them. The wide-screen sidebar keeps its Premium panel.
+- **Files modified:** `lib/features/profile/resume_import.dart`, `lib/features/profile/profile_screen.dart`, `lib/features/premium/premium_profile_card.dart`, `lib/features/premium/member_premium_screens.dart` (removed `MemberToolsCard`), `pipeline/talkitout_pipeline/assist_server.py`, `pipeline/tests/test_assist.py` (2 tests), `LOGS.md`
+- **Commands run and results:** `flutter analyze` 0 issues; `flutter test --concurrency=2` 240 passed; pipeline `pytest` 218 passed; both web apps rebuilt.
+- **Still open from Run 145:**
+  - a label picker on New post;
+  - an own-words interests field;
+  - the tick on profile headers and the sidebar;
+  - the Find people page and an X-style profile;
+  - crop for the avatar and cover.
+- Not committed.
+
+
+### Run 147: Finish labels, own-words interests, Find people, verified tick and photo crop
+- **Date/time:** 2026-11-28 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Features (the user said "Yes, continue" to everything Runs 145–146 left open; mid-run they asked to check on the live app, not the demo)
+- **Result:** Completed (screens not yet checked in the live app by eye: it needs the user's sign-in)
+- **Summary:**
+  - **New post:** a "What is it for?" row (Doubt, Help, Collab, Work, Discussion; default Doubt) sends `kind`.
+  - **Interests:** an "Add your own" field in the interest picker. Own-words interests show as removable chips, count toward the minimum of 3, and save as `custom`.
+  - **Find people** (`/find`): reached from a sidebar button under New group and from a Feed header button (phones). It has a search box, branch chips ("My branch" first) and multi-select tech chips (ML, DL, NLP and more). Each card shows the tick, branch, school, tech, why the person is suggested, and their post count, and opens their profile.
+  - **Person profile, X-style:** the blue tick beside the name for Premium members, and "Posts · N" listing all of their public posts with label tabs (All, Doubts, Help, …) and a label pill on each post. The backend now returns `premium` and `post_count` on `GET /users/:id/profile`.
+  - **Own profile:** the tick beside your name when you have Premium.
+  - **Crop:** picking an avatar or cover now opens a crop dialog: drag to move; pinch, scroll or use the slider to zoom; a round guide for avatars; 3:1 for covers. The result is saved as a PNG (avatar 512 px, cover 1200 px wide). It is built on `InteractiveViewer` and `RepaintBoundary`, so no new dependency was added (`lib/core/ui/image_crop_dialog.dart`).
+  - **API.md:** sections 82 (labels), 83 (own-words interests) and 84 (Find people and the tick).
+- **Files modified:**
+  - Backend: `backend/src/routes/profiles.ts`, `backend/test/profiles.test.ts` (plus the Run 145 backend files).
+  - App: `lib/features/discovery/{data/discovery_models.dart, data/mock_discovery_repository.dart, person_profile_screen.dart, find_people_screen.dart, interest_picker_screen.dart}`, `lib/features/feed/new_post_screen.dart`, `lib/features/profile/profile_screen.dart`, `lib/core/ui/image_crop_dialog.dart` (new), `lib/app/{router.dart, side_nav.dart}`.
+  - Tests: `test/labels_people_test.dart` (new, 5 tests), `test/responsive_layout_test.dart` (adds `/find`), `test/safety_test.dart` (the heading is now "Posts · N").
+  - Docs: `API.md`, `LOGS.md`.
+- **Commands run and results:**
+  - backend: `tsc` clean, `eslint` clean, `vitest` 345 passed;
+  - pipeline: `pytest` 218 passed;
+  - `dart format` and `flutter analyze` 0 issues;
+  - `flutter test --concurrency=2`: 244 passed, 1 failed (`safety_test` expected the old "Questions" heading); fixed, and that file then passed 5/5;
+  - `tool/build_web.sh all` OK; `npm run migrate`: no pending migrations.
+- **Live check (backend on :3000, through the API with throwaway test accounts):**
+  - a post saved with `kind: doubt`; an unknown kind returned 422; `?kind=doubt` returned only doubts;
+  - own-words interests saved and came back in the typed order;
+  - `/users/discover` returned branches, tech and the tick (your account shows Computer Science with ML, Data Science, Web and DSA). The NLP filter is empty only because no live account lists NLP yet;
+  - the profile returns `premium` and `post_count`.
+- **Notes:**
+  - The crop's PNG snapshot cannot run in widget tests (no real renderer), so the test covers open, zoom and cancel. Saving still needs a check in the live app.
+  - Three throwaway accounts (`run147*@example.test`, "Run147 Tester") were created on the live database for the API check. At the user's request they were deleted afterwards, along with their one test post (0 left).
+- Not committed.
+
+
+### Run 148: Pure round avatar, labels on every post, merged own-words interests, Find people near me, X-style profiles
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Features and fixes. The user sent a screenshot of white strips beside their avatar and restated items 2, 3 and 5 of Run 145 with more detail: typed interests like cars / Cars / crs must merge into one shared interest, and Find people and profiles should feel premium. Checked on the live app (backend :3000, web :52001), as the user asked last run.
+- **Result:** Completed
+- **Summary:**
+  - **Avatar:** the stored photo was a correct 512×512 square. The white came from the thick 3 px white ring, which merged with the white card. The avatar is now painted as the circle's own background (`DecorationImage`, `BoxFit.cover`) with a hairline edge, and this was checked in the live app. A new helper, `safeImageProvider` (`core/widgets/safe_image.dart`), is used by every round avatar on the new screens.
+  - **Labels:**
+    - every feed card now shows its label at the top right, Discussion included;
+    - posts created without a label get a best guess from their text (`src/nlp/postKind.ts`);
+    - migration 033 applied the same rules once to live posts. Result: 46 doubt, 15 work, 4 help, 2 collab, 2 discussion.
+  - **Own-words interests merge** (`src/nlp/interestCanon.ts`):
+    - case, spaces, punctuation and plurals are ignored;
+    - small typos merge only with the same first letter; short words merge only on a missing or extra letter, so "crs" joins "cars" but "cat" stays apart from "car";
+    - a rare typo is renamed when a better spelling arrives;
+    - phrases naming a built-in interest become it;
+    - `GET /me/interests` returns `popular` (3+ people). The picker shows "Popular with others" with one-tap add, and typing "cars" takes the shared "Cars" spelling.
+  - **Find people:**
+    - a black hero with search and quick "My branch · …" and "Near me · <city>" toggles;
+    - a "Top match" card on dark navy, shown only when there is a real reason;
+    - cards in two columns on wide screens, with a blue ring and tick for Premium members, branch · college, city with a "Near you" badge, tech chips, a highlighted reason, the post count and "View profile";
+    - backend ranking adds same city (+2, with city aliases such as Bengaluru = Bangalore) and same college (+2); `near=1` filters to the caller's city; the starter-questions account is excluded.
+  - **Profile, X-style:**
+    - a cover banner with the photo overlapping it, and "Invite to group" as a pill;
+    - name and tick, handle, headline, field · college, city, and groups in common;
+    - counts for posts, likes and groups in common;
+    - a "Posts · N" heading, underline label tabs with counts, and the most liked post highlighted with a blue edge and a "Most liked" tag;
+    - each post appears as an X-style card: avatar, name and tick, handle · time, label, title, text, then answers and likes.
+- **Files modified:**
+  - Backend: `backend/src/nlp/{interestCanon.ts,postKind.ts}` (new), `backend/src/routes/{people.ts,discover.ts,feed.ts}`, `backend/migrations/033_label_backfill.sql` (new), `backend/test/{interest-canon.test.ts (new, 7), labels-people.test.ts (+1), validation-sweep.test.ts}`.
+  - App: `lib/core/widgets/safe_image.dart`, `lib/core/ui/app_icons.dart` (deviceMobile, cloud, article, Fill sparkle), `lib/features/profile/profile_screen.dart`, `lib/features/feed/feed_screen.dart`, `lib/features/discovery/{find_people_screen.dart, person_profile_screen.dart, interest_picker_screen.dart, data/discovery_models.dart, data/*_discovery_repository.dart}`.
+  - Tests: `test/{labels_people_test.dart (+1, extended), safety_test.dart}`.
+  - Docs: `API.md` (82–84), `LOGS.md`.
+- **Commands run and results:**
+  - backend: `tsc` and `eslint` clean; `vitest` 353 passed;
+  - `flutter analyze` 0 issues; `dart format` 0 changed;
+  - `flutter test --concurrency=2`: all passed except 2 `responsive_layout_test` overflows (the profile stats row and long chip labels at large text). Both were fixed; that file then passed 30/30, and `labels_people_test` and `safety_test` passed;
+  - `npm run migrate` applied 033 to the live database;
+  - the live app was rebuilt, and the profile, Find people and a person's profile were checked by eye.
+- **Notes:**
+  - The live Find people list still contains older end-to-end test accounts ("Lead", "Mem"); they could be cleaned up if the user wants.
+  - The update check found a new branch from Mithunvisvesh, `temp/360-audit-remediation` (security fixes). It was not merged.
+- Not committed.
+
+### Run 149: Safety pipeline with strikes and bans, AI labels, reports, Accept all, dark mode, quick tour, better voice typing, Premium extras, 3D website
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Features. The user listed 9 points and asked for every one, on the live app.
+- **Result:** Completed (see Notes for limits)
+- **Summary:**
+  1. **View profile button:** on Find people it is now a real black pill button pinned to the bottom of every card, so cards in a row line up.
+  2. **Voice typing:**
+     - spoken punctuation ("comma", "full stop", "question mark", "new line");
+     - fillers (um, uh) and accidental doubled words removed, with capitals and a closing full stop (`core/voice/transcript_cleanup.dart`);
+     - "Stop when I pause" auto-stop, a live waveform, and "Keep talking to add more";
+     - the language is remembered while the app is open;
+     - text appended mid-sentence is lowercased again;
+     - voice typing is also on the new-post screen.
+  3. **Labels by NLP, tone and safety while posting:**
+     - `postKind.ts` rebuilt as a weighted scorer with confidence (title 1.5×), plus new labels Resource, Feedback, Event, Idea and Other;
+     - `POST /posts/assist` returns the label, confidence, topic and safety verdict while the author types. The app auto-labels ("Auto-labelled Work · 87% sure") until the author picks, shows the chat's tone check, and disables Post with a red banner when the text would be refused;
+     - topics gained Career, Academics, Projects, AI & ML, Startups, Design, Campus Life, Wellbeing and Other with your own words (`topic_label`).
+  4. **Reports:** report an account (profile ••• menu, `POST /users/:id/report`); comment reports now ask for a reason. Post reports already existed.
+  5. **Anonymous text in groups, controller sees the name:** this already existed (the anonymity checkbox and disclosure before Send). Nothing changed.
+  6. **Controller:**
+     - **Accept all (N)** in the review queue header ("All (N)" on phones), with a confirm dialog. It publishes only ready rewrites; anonymous stays anonymous (`POST /messages/accept-all`).
+     - Posting without a rewrite already existed for controllers (the controller composer, published at once and named). Nothing changed.
+  7. **Quick tour:** opens once over the app after a new account finishes the welcome screen. It has 6 steps (groups and anonymity, feed labels, Find people, alerts, profile and dark mode, safety rules) and switches tabs as you step through. Settings has "Take the quick tour".
+  8. **Dark theme:**
+     - Settings has an Appearance picker: System, Light or Dark (saved on the device).
+     - The app has about 1,350 hard-coded colours, so dark mode is a smart invert (invert, then rotate hue 180°) applied once at the app root. Photos, avatars, covers, chat images, the crop preview and stickers are inverted back with `TrueColors` / `trueColorsFilter`, so they keep their real colours.
+     - The crop capture sits inside that filter, so saved photos are never inverted.
+  9. **Premium extras:**
+     - **18 die-cut sticker packs** (Campus life, Dev life, Good vibes): glossy gradient, white outline, tilt and a gentle bob. They are sent as answers from a sticker button next to "Write an answer"; the server accepts them only from Premium.
+     - **Who viewed your profile** (LinkedIn-style): the count is free; names need Premium.
+     - **Pin a post to your profile** (X-style): long-press your own post on your profile. The pinned post leads the All tab with a "Pinned" tag.
+     - **Premium Labs:** early access ("In Labs now") and a voting and suggestion board.
+     - Three new rows in the Premium tools card; four new lines in the Premium perks list.
+     - Pinning groups already existed for everyone and was left free.
+  10. **Feed:** every post card shows the author's photo (blue ring for Premium); the author JSON carries `avatar_url` and a chosen `username`. Your own topic shows in place of "Other".
+  11. **Safety pipeline and bans:**
+      - `src/nlp/safety.ts` and `src/safetyGate.ts` run before anything is stored, on posts, edits, answers, Labs ideas, group messages, previews, controller messages and polls.
+      - **Refused with a strike:** hate, threats, scams (OTP or PIN requests, job "registration fees", lotteries), spam (bought followers, 3+ links, repeated words, the same post twice in a day), sexual solicitation, and promotion of drugs, weapons, betting, paper leaks, fake certificates or hacking.
+      - **Refused without a strike:** bad words and insults aimed at a person, in posts and answers. Group messages keep them, because the rewrite and the controller handle tone there.
+      - **Self-harm:** never blocked; a Tele-MANAS 14416 support line is shown instead.
+      - **Strikes** (`src/strikes.ts`, migration 034, category only, never text): 1 serious = 24 h suspension, 2 = 7 days, 3 = permanent ban. Spam and 5 community reports count 2 points. Suspended or banned accounts get 403 on every call and at login.
+      - More than 10 posts an hour gets 429.
+  12. **Website:** `web/home.html` (served at `/home.html` by the web build) is a dark, premium landing page:
+      - a three.js r128 scene of glossy speech bubbles, a wireframe core and a star field, with mouse and scroll parallax;
+      - GSAP 3.12.5 + ScrollTrigger reveals;
+      - glass cards that follow the pointer;
+      - sections for how it works, features, the safety strike ladder, Premium with sticker previews, and a CTA into the app;
+      - respects reduced motion and still works if the CDNs fail; no fake testimonials or numbers.
+- **Files modified:**
+  - Backend: `backend/migrations/034_safety_labels_premium.sql` (new); `backend/src/{nlp/safety.ts (new), nlp/postKind.ts (rebuilt), safetyGate.ts (new), strikes.ts (new), routes/labs.ts (new), routes/{feed,feedDiscovery,people,profiles,groups,messages,auth,index}.ts, middleware/auth.ts}`; tests `backend/test/{safety-pipeline.test.ts (new, 19), safety-premium-routes.test.ts (new, 13), feed.test.ts, premium.test.ts, validation-sweep.test.ts}`.
+  - App:
+    - `lib/core/ui/appearance.dart` (new), `lib/core/voice/transcript_cleanup.dart` (new);
+    - `lib/features/onboarding/quick_tour.dart` (new);
+    - `lib/features/premium/{stickers.dart, labs_screen.dart, extras_screens.dart, data/extras_repository.dart}` (new);
+    - `lib/features/feed/data/draft_check.dart` (new);
+    - edited: `lib/app/{app,shell,router,repository_providers}.dart`; `lib/core/{api/endpoints.dart, ui/app_icons.dart, ui/large_title_header.dart, ui/image_crop_dialog.dart, widgets/safe_image.dart, strings/app_strings.dart}`; `lib/features/feed/{new_post_screen,feed_screen,post_detail_screen}.dart` with `data/{post,author,post_kind,post_topic,*_feed_repository}.dart` (and regenerated `.freezed`/`.g` files); `lib/features/discovery/{find_people_screen,person_profile_screen,safety_actions}.dart` with `data/*`; `lib/features/review/{review_queue_screen.dart, data/*_review_repository.dart}`; `lib/features/groups/{voice_typing_sheet,group_chat_screen,chat_image}.dart`; `lib/features/discovery/add_members_sheet.dart`; `lib/features/onboarding/welcome_screen.dart`; `lib/features/profile/{profile_screen,settings_screen}.dart`; `lib/features/premium/premium_profile_card.dart`.
+  - Tests: `test/{run149_features_test.dart (new, 8), transcript_cleanup_test.dart (new, 3), voice_typing_test.dart, responsive_layout_test.dart (+/labs, /profile-views, /stickers, /feed/new)}`.
+  - Web: `web/home.html` (new).
+  - Docs: `API.md` (85–90), `AGENTS.md` (section 4: bulk approve is now the user's decision), `LOGS.md`.
+- **Assumptions / decisions:** strike points and thresholds (D27); bulk approve allowed by the user (D28); rude words allowed in group messages because the rewrite handles tone; stickers only in feed answers (group messages are rewritten, so a sticker token would be mangled); dark mode by smart invert rather than re-tokenising every colour; Labs is visible to everyone, but voting and suggesting need Premium; profile-view names need Premium.
+- **Commands run and results:**
+  - backend: `tsc` and `eslint` clean; `vitest` 55 files, 386 tests passed (includes the 2 new files);
+  - `npm run migrate` applied 034 to the live database;
+  - `dart format .` 0 changed; `flutter analyze` 0 issues;
+  - `flutter test --concurrency=2`: 257 passed after fixing 5 failures. Three were onboarding and voice-typing expectations changed on purpose; three were review-queue header overflows on phones, now "All (N)" with an ellipsized title. `responsive_layout_test` then passed with 4 new routes, after captions inside stickers stopped scaling with text.
+  - Live check (backend :3000, `tool/build_web.sh live`, web :52001):
+    - `/home.html` 3D site, with bubbles pushed back and darker cards after the first check;
+    - new post: auto-label "Work · 98% sure", and a scam draft blocked with Post disabled (not posted, so no strike on the user's account). The preview banner no longer says "you received a strike"; that line is added only on a real attempt;
+    - Find people "View profile" aligned and opening the profile; "Report account" in the ••• menu;
+    - dark mode on Settings and the feed, then set back to Light.
+  - **Bug found live and fixed:** feed author photos linked to `/posts/media/…` (401) because `apiPrefix` stripped only `/users`. It now strips any router mount; regression test added.
+- **Notes:**
+  - Detection is rule-based (lexicons and patterns, English plus some Hindi slang), not a learned model. It can miss clever wording and can rarely flag innocent text; the strike thresholds are constants in `src/strikes.ts`.
+  - There is no admin screen to review strikes or lift a ban yet.
+  - The mock app does not persist pins or profile views.
+- Not committed.
+
+### Run 150: Home page redesigned: minimal, professional, premium
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Website polish. The user said the Run 149 home page did not look standard or professional and asked for "minimal best and ultra premium".
+- **Result:** Completed
+- **Summary:** `web/home.html` was rewritten in the app's own Monochrome Precision style:
+  - **Look:** white canvas, ink type (Inter 600, tight tracking, grey second lines), hairline `#E4E4E7` borders, and a sticky blurred menu. No emojis, gradients-as-decoration or colourful 3D bubbles; icons are thin inline SVGs.
+  - **Hero:** headline "Honest conversations, safely said." with one quiet three.js element, a globe of ~2,400 ink dots. It has depth fade, a slow surface wave, two hairline orbits and a slight pointer tilt, plus two small labels: "Rewritten for tone" and "Approved by the controller".
+  - **Product preview:** a window showing the real flow: you write (anonymous ticked), the AI rewrites, and the group sees it approved as "Anonymous user".
+  - **Sections:** How it works (three numbered steps); a features bento (labelled feed with colour-dot chips, Find people, For You, voice typing, light and dark); safety (blocked categories and a strike ladder); Premium as one black card with eight perks; a closing CTA and footer.
+  - **Motion and fit:** GSAP fade-ups. With reduced motion, or if the CDN fails, everything is shown at once.
+  - **Checked:** 1440 px and 375 px, with no sideways scroll. Anchors land below the sticky menu.
+- **Files modified:** `web/home.html` (also copied into `build/web-live/` for the running server), `LOGS.md`.
+- **Commands run and results:** the page was checked in the browser at desktop and phone widths. No Dart or backend code changed, so the gates were not re-run (last results: Run 149).
+- Not committed.
+
+### Run 151: Home page rebuilt as a cinematic, Apple-style product page
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** Website. The user asked for a page as minimal but fancy as Apple's iPhone site ("world's number 1 hero page"), with any stack allowed.
+- **Result:** Completed
+- **Summary:** `web/home.html` is now a black, cinematic product page in that style. It is built for Talk It Out with no Apple assets, names or copy.
+  - **Stack:** a single static file (so it keeps being served at `/home.html` by the web build), Inter, GSAP 3.12.5 + ScrollTrigger (cdnjs) and Lenis 1.1.13 smooth scrolling (jsdelivr). three.js was dropped: a real product shot made in HTML tells the story better than abstract 3D.
+  - **Hero:** "Say it. Safely." in large silver-gradient type that de-blurs in, then a pure-CSS phone (titanium frame, Dynamic-Island-style pill, glare). It shows the real app: a group chat with an approved anonymous message. The phone tilts from 38° to flat as you scroll, over a blue/violet halo.
+  - **Statement:** a paragraph whose words light up one by one as you read.
+  - **Pinned story:** three steps (write anonymously → AI rewrite → controller approves). The phone screen changes between the composer, the review card (original vs rewrite) and the approved chat, with a progress bar and a slight 3D turn.
+  - **Bento of numbers:** 0 messages published unchecked, 7 voice-typing languages (counts up), the labelled feed with colour-dot chips, and "You decide." for anonymity.
+  - **Gallery:** a pinned sideways gallery on desktop (Find people, voice typing with an animated waveform, For You interests, light/dark); swipe with snapping on phones.
+  - **The rest:** a "Zero tolerance." safety section (struck-through blocked categories, a 3-strike ladder); a gold "Premium." section with an 8-perk grid; a final "Talk it out." CTA.
+  - **Fallbacks:** reduced motion or a failed CDN shows everything statically. The phone UI scales with the phone on small screens.
+  - All facts match the app (no invented numbers or testimonials).
+- **Checked:** at 1440×900 (hero, word reveal, all three story steps, bento, gallery start and end, safety, Premium) and at 375×812 (hero, pinned story fits the screen, swipe gallery). No sideways page scroll.
+- **Files modified:** `web/home.html` (also copied to `build/web-live/home.html`), `LOGS.md`.
+- **Commands run and results:** browser checks only; no Dart or backend code changed, so the gates were not re-run (last results: Run 149).
+- Not committed.
+
+### Run 152: Real light and dark themes (black, white, cream), 3D motion in the app, website with real app screenshots
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI/UX. The user asked in several messages:
+  - make the app as polished as the website and add colours, but no blue;
+  - then: black and white only, with some cream and grey, professional;
+  - dark mode looked bad (emoji and photos broken), so make it good;
+  - keep a visible dark-mode toggle;
+  - make light (white) the default;
+  - fix the sidebar in dark mode;
+  - add dynamic, 3D movement;
+  - make the website work on every screen size and show real screenshots of the app.
+- **Result:** Completed
+- **Summary:**
+  - **Palette history:** a "Sage & Peach" palette was tried first (the user did not pick one in time) and then rejected. The final choice is black and white with warm cream and warm greys. Nothing is blue; the last blue (the "Choose your @handle" link) is gone.
+  - **Real themes instead of colour inversion:**
+    - Every `Brand` token (`lib/core/ui/brand.dart`) is now a getter with a light and a dark value, switched by `Brand.dark`.
+    - Light: warm white `#FBFAF7` page, white cards, black accent, cream fills, warm-grey text.
+    - Dark: `#0B0B0C` page, `#151517` cards, cream-white text, and cream buttons and your own bubbles.
+    - New tokens: `onAccent`, `goldSoft`/`goldInk`, `dangerSoft`/`danger`.
+    - `ThemeData` is built from the tokens (`buildAppTheme`).
+    - `AppearanceFilter` sets the palette and rebuilds every widget on a switch, keeping navigation state.
+    - The old invert filter and its photo corrections are gone, so emoji, photos and stickers are always true.
+  - **Code conversion (scripted):**
+    - 327 `Colors.white` became `Brand.card` (surfaces) or `Brand.onAccent` (text on the accent), by context.
+    - Fixed light hex colours became tokens.
+    - About 815 `const` keywords were removed where a token is now dynamic (analyzer-driven script).
+    - Dark-only branches in chat and members were removed.
+    - Surfaces that stay dark in both themes (Find people and Labs headers, the sidebar Premium card, stickers) keep fixed white text.
+  - **Default and toggle:** light by default (`defaultAppearanceProvider`). A sun/moon `ThemeToggleButton` sits in every tab header and the sidebar brand row; Settings → Appearance still offers System/Light/Dark.
+  - **Motion** (`lib/core/ui/depth.dart`):
+    - `Tilt3D`: cards lean toward the pointer in 3D with a following highlight and spring back (feed posts, group rows, Find people cards and top match, Labs ideas).
+    - `DriftingLight`: slow glows behind the tab headers.
+    - `DepthPageTransitionsBuilder`: pages lift in with a small 3D tilt (iOS keeps the native swipe-back slide).
+    - All of it respects reduced motion; nothing loops in tests.
+  - **Website (`web/home.html`):**
+    - Seven real screenshots of the demo app (sample data, no real accounts) in `web/shots/`: groups, compose with Anonymous ticked, the review queue, a published anonymous message, the feed (dark and light), and Find people.
+    - The hero is a three-phone fan that tilts in 3D toward the mouse, with floating glass chips and a cursor spotlight.
+    - The pinned story uses the real compose → review → published screens.
+    - The gallery phones turn as they pass; there is also a label marquee.
+    - Buttons are cream instead of blue.
+    - Every size uses `clamp()` (nav, type, phones, gaps), so the page scales from 375 px phones to 1920 px+ monitors.
+- **Files modified:**
+  - Core: `lib/core/ui/{brand.dart (rewritten), appearance.dart (rewritten), depth.dart (new), large_title_header.dart, premium_badge.dart, skeleton.dart, image_crop_dialog.dart}`, `lib/app/{app.dart, theme.dart, side_nav.dart}`.
+  - Screens: `lib/features/**` (token conversion across about 60 files; chat bubbles, sidebar, Find people, Labs, profile, feed avatar ring).
+  - Tests: `test/{run149_features_test.dart, premium_ui_test.dart}`.
+  - Website: `web/home.html`, `web/shots/*.jpg` (new).
+  - Docs: `AGENTS.md` (colour, theme and motion rules), `LOGS.md`.
+- **Commands run and results:**
+  - `dart format` 0 changed; `dart analyze lib test` no issues.
+  - `flutter test --concurrency=2`: 257 passed, after fixing 3 failures:
+    - `Tilt3D` used a `LayoutBuilder`, which broke `IntrinsicHeight` grids and semantics; it was removed;
+    - an Opacity finder now picks the nearest one, since page transitions add their own;
+    - the dark-mode test was rewritten for real themes.
+  - `tool/build_web.sh all` rebuilt both apps.
+  - Checked in the browser:
+    - the demo in dark and light: groups, chat, review, feed, profile, Find people, Premium, the sidebar, and the toggle;
+    - the website at 1920×1040 and 375×812, with no sideways scroll.
+  - Backend untouched this run (last: 386 passed).
+- **Notes:**
+  - Browsers that opened the app before may show a cached build; a hard refresh fixes it.
+  - The demo screenshots use the demo's sample names.
+- Not committed.
+
+### Run 153: Laptop layout fixes (chat, message box, profile), Instagram-size chat photos, readable tooltips, Malayalam and Nepali voice typing
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** UI fixes from the user's laptop screenshots, plus one feature request.
+- **Result:** Completed
+- **Summary:**
+  - **Chat on laptops:** the messages sat in a centred 1040 px column with wide empty sides. The chat now uses the full width with side margins of 4% (24–72 px), like WhatsApp Desktop. Bubbles may use up to 62% of the width (max 760 px). The message box at the bottom uses the same margins, so it now spans the chat.
+  - **Photos in chat:** they were capped at 260 px tall, so portrait photos became thin strips. They now show Instagram-style: a fixed width (72% of the screen on phones, 380 px on laptops, never wider than the bubble), in the photo's own shape clamped between 4:5 and 1.91:1, filling the frame. This is `ChatImage(width:)` with a new `_FramedPhoto`; review cards keep the old fitted view.
+  - **White hover popups:** tooltips used a theme-following background (cream in dark mode) with always-white text, so they were unreadable. Their text now uses the page colour; snackbars got the same fix (`Brand.onAccent`).
+  - **Profile on laptops:** it was a narrow 860 px column. At 1100 px+ of content width, the identity card spans a 1280 px page and the other sections flow into two columns (`_ProfileLayout`). The header lines up with it (`LargeTitleHeader(maxContent:)`). Phones and tablets keep one column.
+  - **Voice typing:** Malayalam (`ml`) and Nepali (`ne`) were added to the app's language chips, the backend's allowed list (`routes/assist.ts`) and the speech service (`pipeline/.../assist_server.py`). The running speech service needs a restart to accept them by name; until then those requests use auto-detect. The website and API.md now say 9 languages.
+- **Files modified:**
+  - App: `lib/features/groups/{group_chat_screen.dart, chat_image.dart, voice_typing_sheet.dart}`, `lib/features/profile/profile_screen.dart`, `lib/core/ui/large_title_header.dart`, `lib/app/theme.dart`.
+  - Backend and speech service: `backend/src/routes/assist.ts`, `pipeline/talkitout_pipeline/assist_server.py`.
+  - Website: `web/home.html`.
+  - Docs: `API.md` (81), `LOGS.md`.
+- **Commands run and results:**
+  - `dart analyze` no issues; backend `tsc` clean; `vitest` assist 3/3; pipeline pytest (assist/transcribe) 14/14.
+  - Flutter: voice, layout and settings tests 22/22 passed after the changes. The previous full run was 257/257; the full suite was re-run with the build, results below.
+- Not committed.
+- **Follow-up in Run 153 (photo bubbles):**
+  - The user showed a photo cut off at the top and bottom and asked for it "full like insta".
+  - Chat photos are now never cropped. Shapes from 9:16 to 1.91:1 show whole at full width; anything more extreme sits whole over a blurred copy of itself.
+  - The photo fills its bubble edge to edge (no inner frame; the bubble clips the corners), and the bubble is exactly as wide as the photo (420 px on laptops, 78% of the screen on phones). The sender name and caption sit above and below it.
+  - Chat and layout tests 40/40 passed; the live app was rebuilt and checked at 1910 px.
+
+### Run 154: Voice typing rebuilt for accuracy (auto-detect between close languages, proper punctuation); same-size photo frames
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:**
+  - The user asked for every chat photo to be the same size without cropping.
+  - Then: "voice to text needs improvement a lot: auto detect can't do, proper writing can't do; make everything top class".
+  - A scheduled update check also ran.
+- **Result:** Completed
+- **Summary:**
+  - **Photos:** every chat photo now sits in the same 4:5 frame at the same width. The whole photo fits inside; any space left is a blurred copy of itself. Nothing is cropped.
+  - **Measured first:**
+    - Test clips (macOS voices: English (India), Hindi, Tamil, Kannada) sent to the running whisper.cpp large-v3-turbo.
+    - The model was fine; the problems were in how it was called.
+    - Kannada was auto-detected as Tamil and written in Tamil script (Whisper's own language probabilities did not even rank Kannada in the top 8).
+    - English came out as one unpunctuated run-on sentence.
+    - Line breaks inside words added stray spaces.
+  - **Auto-detect** (`pipeline/talkitout_pipeline/assist_server.py`, `choose_language`):
+    - It starts from Whisper's guess. When the guess is unsure, the close neighbours (or the person's own recent languages, sent as `hints`) are scored by decoding the first 6 s greedily with no temperature retries, and the clearest wins.
+    - Kannada on the test clip: correct (kn −0.06 against ta −0.29).
+    - Times: Hindi and English 5–10 s; Kannada 13 s with history and about 20 s on the very first use.
+  - **Writing:**
+    - Each language gets a punctuated example sentence as Whisper's prompt (Hindi now spells नमस्ते right and uses ।).
+    - English is punctuated by the local qwen2.5:3b with a one-shot example, through its own plain-text, 20 s connection. The service's main model connection is JSON-only for resumes, which is why a first attempt was silently rejected.
+    - The result is kept only if every word is unchanged.
+    - Repeated phrases are removed; segments are joined (no more split words); Hindi and Nepali get the danda.
+  - **App (`voice_typing_sheet.dart`):**
+    - The chosen language and the last 3 languages used are remembered on the device and sent as hints.
+    - After a recording it says "Heard as ಕನ್ನಡ. Wrong language? Tap the right one", and one tap reads the same recording again in that language, replacing (not doubling) the words. The recording is kept in memory only.
+    - While auto-detect works it says so.
+  - **Backend (`routes/assist.ts`):** passes `hints` (validated, at most 3) and returns `detected`; the relay timeout is 120 s.
+  - **Restart:** the speech service was restarted to load the changes (same command, port 8765).
+  - **Update check:** the branch is up to date (0/0). Nothing new beyond Mithunvisvesh's `temp/360-audit-remediation` (reported before, not merged); PR #3 is still open.
+- **Files modified:**
+  - Speech service: `pipeline/talkitout_pipeline/assist_server.py`, `pipeline/tests/test_voice_quality.py` (new, 9 tests).
+  - Backend: `backend/src/routes/assist.ts`, `backend/test/assist.test.ts` (+1).
+  - App: `lib/core/assist/assist_repository.dart`, `lib/features/groups/{voice_typing_sheet.dart, chat_image.dart}`.
+  - Tests: `test/voice_typing_test.dart` (+1).
+  - Docs: `API.md` (81, 81a), `LOGS.md`.
+- **Commands run and results:**
+  - pipeline pytest 227 passed; backend `tsc` and `eslint` clean, assist tests 4/4; Flutter voice tests 3/3; full Flutter suite and builds below.
+  - Live check over HTTP to the restarted service: the three results quoted in the summary.
+- **Notes:**
+  - Test clips are synthetic voices; real voices with pauses punctuate better.
+  - The first polish after the model has been idle can take about 15 s while it loads; after that it is 2–4 s.
+- Not committed.
+
+
+### Run 155: Two-account, two-device end-to-end test; seven bugs fixed
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** The user asked: "use two different account and see if everything is working for different devices".
+- **Result:** Completed
+- **Summary:**
+  - **Set-up:**
+    - Two new local test accounts on the running stack (backend :3000, live web build, local rewrite worker): "E2E Laptop Tester" at 1440×900 and "E2E Phone Tester" at 375×812, in two separate browser tabs.
+    - Their logins are kept in `.claude/e2e-test-accounts.local.json` (gitignored), not in the repo.
+  - **Passed:**
+    - Register and login on both devices.
+    - Groups: create a group; the invitation arrives live on the phone; accept it.
+    - Anonymous message: sent as pending (not published); rewritten in about 10 s; the controller sees the real name in Review; Accept all; it appears live on both devices as "Anonymous user", including for its own sender.
+    - The controller's own post: live, with the CONTROLLER tag.
+    - Feed: the post is auto-labelled Collab (98%); an answer from the laptop appears live; the phone gets "Published" and "New answer" notifications.
+    - Safety: a profane answer is blocked.
+    - People: Find people search finds the other account; their profile shows the shared group and posts; the Report account sheet opens (not submitted).
+    - Dark mode on the phone: Groups and the chat read well.
+  - **Fixed:**
+    1. A new person with only an invitation saw "No groups match your search / Clear Filters & Search". Now that card shows only when there are groups to filter.
+    2. "Accept all 1 ready messages?" now reads "Accept the 1 ready message?".
+    3. The question composer suggested "Wellbeing" for a hackathon post because the older classifier was used. It now prefers the draft check's topic (`/posts/assist`), which said Projects.
+    4. On phones, Google's sign-in button was clipped on both sides: Google draws it at a fixed 380 px. It is now sized to the space available (200–400 px).
+    5. Notification links were cut off ("Read the an…") because a Spacer took half the row. The link now uses all the free space.
+    6. The "pending" and "scheduled" notes after sending floated over Send on phones. They now float just above the composer.
+    7. Interest picker "Skip" was invisible in light mode, and the create-group controller card subtitle used a fixed colour; both now use theme colours.
+- **Files modified:**
+  - App: `lib/features/groups/{groups_screen.dart, group_chat_screen.dart, create_group_screen.dart}`, `lib/features/review/review_queue_screen.dart`, `lib/features/feed/new_post_screen.dart`, `lib/features/notifications/notifications_screen.dart`, `lib/features/auth/google/{google_sign_in_section.dart, google_button_web.dart, google_button_stub.dart}`, `lib/features/discovery/interest_picker_screen.dart`.
+  - Config: `.claude/launch.json` (a second static server for the live build on port 52000), `.gitignore` (`.claude/*.local.json`).
+  - Docs: `LOGS.md`.
+- **Commands run and results:** `dart format .` (0 changed), `flutter analyze` (no issues), `flutter test` (258 passed), `tool/build_web.sh all` (both builds). The fixes were re-checked live on the phone (Google button, notification link).
+- **Notes:**
+  - Feed and Find people still show old automated-test accounts ("Mem", "Lead") from earlier runs. They can be removed on request.
+  - The two E2E accounts and their group and post remain in the local database.
+- Not committed.
+
+### Run 156: Neural NLP engine, Rephrase, translation, answer summaries, trending, top helpers, tidy headers and polish
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:**
+  - The user's requests, in order:
+    - "Things look unstructured and crowded… remove the 2nd icon of shield… add option of rephrase like in groups in post question also. Make everything more advanced… NLP, machine learning, neural network."
+    - "work more on ui/ux… use any plugins…"
+    - "use NLP, machine learning, neural network concepts to improve pipelines…"
+    - "download any packages… make a proper plan, identify the gaps, go to reddit, medium… get ideas from WhatsApp, Instagram, Facebook, Threads, X… keep working in a loop until I say."
+  - A self-paced loop was set up (`/loop`) to keep working through `docs/roadmap/2026-11-29-top-tier-roadmap.md`.
+- **Result:** Completed for this iteration (the loop continues).
+- **Summary:**
+  - **Research and plan:** web research (design trends, anonymous workplace apps, Yik Yak's moderation lessons, community retention, Flutter animation, small toxicity models) is summarised with sources in the roadmap. It also lists what must never be built: typing indicators, online dots and read receipts in groups would expose anonymous senders.
+  - **Header (user's screenshot):** the Feed's stray shield ("Public" badge) is gone. Every tab's header actions are now one row of equal 40 px round buttons (`HeaderIconButton`), centred and evenly spaced, matching the theme toggle and the avatar.
+  - **Neural NLP engine (pipeline):**
+    - `neural.py`: a from-scratch NumPy forward pass of BERT-style transformers (embeddings, multi-head self-attention with padding masks, exact-erf GELU, LayerNorm, mean pooling, classifier heads). It loads the models already in the Hugging Face cache, with no PyTorch.
+    - Checked against PyTorch with `scripts/check_neural_models.py`: largest difference 1.2e-7 (multilingual MiniLM-L12), 3.7e-7 (MiniLM-L6) and 6e-8 (toxicity).
+    - Downloaded with the user's permission: `minuva/MiniLMv2-toxic-jigsaw` (Apache-2.0, 91 MB, 23M parameters, ROC-AUC 0.986; labels toxic, severe_toxic, obscene, threat, insult, identity_hate).
+    - `nlp_engine.py`: few-shot classifiers for post kind, topic and tone. Each is a softmax head on multilingual sentence embeddings, initialised from class prototypes (Prototypical Networks) and trained with L2 pull towards them. Plus toxicity (Jigsaw model, and multilingual nearest-neighbour matching against abusive and fine examples, so Hinglish counts) and a hash-keyed embedding cache.
+    - LLM distillation: `scripts/generate_training_data.py` has the local qwen2.5:3b write labelled examples, cleaned by embedding deduplication and a mislabel filter. Evaluation stays honest: hand-written examples are only ever the test set.
+    - `writing.py`: rephrase (4 styles), translate (to English or Hindi) and summarise answers, using the local LLM. Results are guarded by embeddings (meaning kept: cosine ≥ 0.78 for rephrase), numbers, negation, refusal and toxicity checks, with one corrected retry and then an honest error.
+    - Assist service: new JSON routes `/analyze`, `/similar`, `/rephrase`, `/translate`, `/summarize`, and the engine warms up at start (about 10 s). `/analyze` answers in about 0.2 s.
+  - **Group rewrite worker** (`pipeline_version` 0.7.0, "+neural" when embeddings ran):
+    - The intent score now also loses up to 0.4 as meaning drifts (cosine 0.6 or more: no loss; 0.3 or less: the full 0.4).
+    - Relevance is the larger of word overlap and agenda similarity. Previously "can we cache the weekly numbers?" scored 0 for "Dashboard improvements".
+    - A rewrite that drops the complaint ("Bob keeps taking credit for my work" became "Team communication could be improved", cosine 0.09) now gets one corrected try, then an honest error. Abusive and very short originals are exempt. Calibrated on real pairs: faithful rewrites scored 0.49–0.86, meaning-losing ones 0.09–0.28.
+  - **Backend:**
+    - `assistClient.ts` (JSON relay, calm errors, LRU cache, per-member throttles) and `nlp/ensemble.ts`, which combines rules and the network by weighted vote. Neural toxicity only adds `caution`; it never blocks or strikes.
+    - New routes: `POST /posts/rephrase`, `POST /posts/translate`, `GET /posts/:id/summary`, `GET /posts/trending` and `GET /posts/top-helpers`. Profiles gain `helpful_points` and `best_answers`.
+    - `/posts/assist` gains tone, caution, topic confidence and engine. `/posts/similar` adds meaning-based matches.
+    - Trending: burst detection on truly adjacent word pairs. Duplicate posts count once, a trend needs two people, and the same story is shown once (live data had one retro post repeated 4 times by old tests).
+  - **App:**
+    - **Rephrase panel** in the question composer: style chips, a shimmer while writing, "Checked by AI: means the same (n% match)", Use this with Undo, and Try again.
+    - **Composer feedback:** a neural "Before you post" caution with "Rephrase kindly", a tone hint when a post reads frustrated, and "neural network + rules" on the auto-label.
+    - **Question page:** "See translation" under Hindi and Hinglish posts and answers, and an "Answers in brief" AI summary card from 3 answers on.
+    - **Feed:** Trending this week (chips that search), a Question of the week card (opens the composer with the prompt filled in), and a stories-style Top helpers row with medals.
+    - **Elsewhere:** profiles show Helpful points; notifications are bundled ("3 new answers on …", never names); a confetti burst in the app's colours for a posted question, a created group and published messages; one haptics vocabulary (select, light, decide).
+    - **Fixes:** skeletons replace spinners on profiles, Find people and answers. The chat header's ⋮ was invisible (`onAccent` icon on the card colour) and is fixed; narrow phones get compact header buttons.
+  - **Website:** two new bento tiles (Rephrase with AI; Answers in brief, translation, trending, top helpers) and a line on neural safety.
+- **Dependencies:** no new Flutter, npm or pip packages. One model downloaded (above). The pipeline uses numpy and tokenizers, already in both environments.
+- **Files modified:** pipeline (`neural.py`, `nlp_engine.py`, `writing.py`, `assist_server.py`, `scoring.py`, `rewrite.py`, `worker.py`, `config.py`, `README.md`, `scripts/{check_neural_models,eval_nlp_engine,generate_training_data}.py`, `tests/{conftest,test_neural,test_nlp_engine,test_neural_scoring,test_assist_server,test_config}.py`); backend (`assistClient.ts`, `nlp/{ensemble,trending}.ts`, `routes/{feed,feedDiscovery,index,profiles}.ts`, `docs/groups-pipeline-contract.md`, `test/{writing-help,trending,profiles}.test.ts`); app (`lib/core/ui/{large_title_header,celebrate,motion,skeleton,app_icons}.dart`, `lib/core/{api/endpoints,strings/app_strings}.dart`, `lib/app/{router,repository_providers}.dart`, `lib/features/feed/{feed_screen,new_post_screen,post_detail_screen,rephrase_panel,ai_extras}.dart`, `feed/data/{draft_check,writing_help_repository}.dart`, discovery data, `person_profile_screen.dart`, `find_people_screen.dart`, `groups/{chat_header,group_chat_screen,create_group_screen}.dart`, review screens, notifications, `premium/member_premium_screens.dart`, `profile/profile_screen.dart`; tests `writing_help_test.dart`, `notification_bundles_test.dart`); docs (`API.md` 85a, 91–95, `AGENTS.md`, `docs/roadmap/2026-11-29-top-tier-roadmap.md`); `web/home.html`.
+- **Commands run and results:** `flutter analyze` no issues; `flutter test` 266 passed (the final re-run after the last small UI edits was stopped to free the machine and has not been repeated); backend `tsc` and `eslint` clean, `vitest` 407/407; pipeline `pytest` 253 + 6 new HTTP tests passed; neural parity check max diff ≤ 3.7e-7; live checks in the browser on both test accounts (header, trending, weekly prompt, top helpers, prompt-started composer with meaning-based "Already asked?", Answers in brief).
+- **Notes:** the LLM training-data generation was stopped before it finished (it blocked the shared local model; to be re-run in small resumable batches). Kind and topic accuracy on hand-written examples are 60% and 54% (tone 87.5%); the rules still vote alongside them.
+- Not committed.
+
+### Run 157: Voice typing 8–10x faster; one theme toggle; delete-question check
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5)
+- **Phase:** The user: "user who uploaded the questions can delete it", "Voice to text taking way too long. Fix that", "why there is two darkmode toggle remove one. I want more features for Premium and free users."
+- **Result:** Partially completed (usage limit reached).
+- **Summary:**
+  - **Voice typing (measured):** a 5.7 s clip took 36–45 s. Causes:
+    - This Mac has 8 GB of RAM. The local LLM was kept on the GPU permanently (keep_alive 15 m plus a keep-warm ping every 10 minutes), so 4.9 GB was wired and the system swapped 7.7 GB. That made Whisper 5–7x slower (10–14 s instead of 2 s).
+    - Voice typing also waited up to 20 s for the LLM's optional punctuation step.
+  - **Fixes:**
+    - Voice typing never calls the LLM (polish is opt-in with `ASSIST_POLISH=1`).
+    - Auto-detect runs one Whisper pass with the punctuated example prompt of the person's usual language, and a second pass only when another language is detected.
+    - Exact durations come from the converted WAV.
+    - The assist service's LLM requests use keep_alive 60 s. In `pipeline/.env`: `MODEL_EXTRA_BODY={"keep_alive":"60s"}` and `MODEL_KEEP_WARM_SECONDS=0` (previous file saved in the scratchpad). A group rewrite after idle now loads the model first (a few seconds).
+    - The LLM-busy case returns `503 model_busy`, shown as "The writing helper is busy right now. Try again in a moment."
+    - **Result:** 3.0 s in English and 4.9 s auto-detect for the same clip, punctuated.
+  - **Theme toggle:** on wide screens the sidebar has the toggle, so the page header no longer shows a second one.
+  - **Delete question:** this already exists. The author sees "Delete" in the question page's "..." menu (with confirmation; `DELETE /posts/:id`, author only). No change was made.
+  - **Not done yet:** more Premium and free features (the user's request), the remaining roadmap items (C4 audit, C5), rebuilding the web apps with the last edits, a full Flutter test re-run, and resuming training-data generation.
+- **Files modified:** `pipeline/talkitout_pipeline/assist_server.py`, `pipeline/.env` (local, gitignored), `backend/src/assistClient.ts`, `lib/core/ui/large_title_header.dart`, `lib/features/feed/feed_screen.dart` (Ask button shrinks while scrolling), `pipeline/talkitout_pipeline/writing.py` (summary prompt), tests.
+- **Commands run and results:** pipeline voice and assist tests 23 passed; `flutter analyze` (changed files) no issues; live timing as above. The web apps were not rebuilt after these last edits.
+- Not committed.

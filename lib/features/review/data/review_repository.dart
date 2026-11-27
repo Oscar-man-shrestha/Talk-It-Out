@@ -20,6 +20,10 @@ abstract class ReviewRepository {
 
   Future<AcceptResult> accept(String messageId);
 
+  /// Accept every pending message whose rewrite is ready (Run 149, user
+  /// decision; `API.md` 87). Returns how many were published.
+  Future<int> acceptAll(String groupId);
+
   Future<RejectResult> reject(String messageId);
 
   /// Asks the AI for a fresh rewrite of a pending message (controller only).

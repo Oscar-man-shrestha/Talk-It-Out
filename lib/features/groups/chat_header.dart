@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
-import 'package:talk_it_out/core/ui/app_icons.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/features/premium/chat_prefs.dart';
 
 /// Initials avatar for a group: a rounded ink square with a soft gradient.
@@ -42,10 +42,10 @@ class GroupAvatar extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(size * 0.3),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF3F3F46), Brand.ink],
+                colors: [Brand.sageLight, Brand.accent],
               ),
               boxShadow: const [
                 BoxShadow(
@@ -58,7 +58,7 @@ class GroupAvatar extends StatelessWidget {
             child: Text(
               initials(name),
               style: TextStyle(
-                color: Colors.white,
+                color: Brand.onAccent,
                 fontSize: size * 0.36,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.2,
@@ -75,7 +75,7 @@ class GroupAvatar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: const Color(0xFF16A34A),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: Brand.card, width: 2),
                 ),
               ),
             ),
@@ -108,17 +108,21 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Black, like the hero headers (Run 125); messages sit on cream below.
+    // The clean editorial bar from the Stitch export (Run 132): white,
+    // a hairline below, messages on soft grey underneath.
     return Material(
-      color: const Color(0xFF0A0A0A),
+      color: Brand.card,
       elevation: 0,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-      ),
-      clipBehavior: Clip.antiAlias,
+      shape: Border(bottom: BorderSide(color: Brand.border)),
       child: IconButtonTheme(
         data: IconButtonThemeData(
-          style: IconButton.styleFrom(foregroundColor: Colors.white),
+          style: IconButton.styleFrom(
+            foregroundColor: Brand.ink,
+            // Narrow phones: tighter buttons leave room for the name.
+            visualDensity: MediaQuery.sizeOf(context).width < 400
+                ? VisualDensity.compact
+                : VisualDensity.standard,
+          ),
         ),
         child: SafeArea(
           bottom: false,
@@ -133,10 +137,7 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: onBack,
-                      icon: const Icon(
-                        PhosphorIconsRegular.caretLeft,
-                        size: 19,
-                      ),
+                      icon: const BackDisc(),
                     )
                   else
                     const SizedBox(width: 12),
@@ -156,8 +157,8 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: const Color(0x40FFFFFF),
-                                  width: 1.5,
+                                  color: Brand.border,
+                                  width: 1,
                                 ),
                               ),
                               child: GroupAvatar(name: title, size: 40),
@@ -172,11 +173,11 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                                     title,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: -0.3,
-                                      color: Colors.white,
+                                      color: Brand.ink,
                                     ),
                                   ),
                                   const SizedBox(height: 1),
@@ -184,9 +185,9 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                                     subtitle,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
-                                      color: Colors.white70,
+                                      color: Brand.inkSoft,
                                     ),
                                   ),
                                 ],
@@ -209,7 +210,7 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// A quiet dotted wallpaper behind messages (cream, like paper).
+/// A quiet dotted wallpaper behind messages (soft grey, Stitch).
 class ChatWallpaper extends StatelessWidget {
   const ChatWallpaper({
     required this.child,
@@ -230,15 +231,18 @@ class ChatWallpaper extends StatelessWidget {
 
 /// Paints a chat wallpaper (also used for the theme previews).
 class WallpaperPainter extends CustomPainter {
-  const WallpaperPainter(this.style);
+  WallpaperPainter(this.style) : dark = Brand.dark;
+
+  /// Repaint when the theme changes.
+  final bool dark;
 
   final ChatWallpaperStyle style;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Brand.canvas);
+    canvas.drawRect(Offset.zero & size, Paint()..color = Brand.soft);
     final ink = Paint()
-      ..color = const Color(0xFFE9E3D8)
+      ..color = Brand.border
       ..strokeWidth = 1;
     switch (style) {
       case ChatWallpaperStyle.plain:
@@ -275,5 +279,5 @@ class WallpaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant WallpaperPainter oldDelegate) =>
-      oldDelegate.style != style;
+      oldDelegate.style != style || oldDelegate.dark != dark;
 }

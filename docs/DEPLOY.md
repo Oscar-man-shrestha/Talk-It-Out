@@ -146,10 +146,17 @@ On a phone, use the browser's **Add to Home screen**. The app then opens full sc
 
 For real users, move everything to one virtual server: 8 GB of RAM, about US$10–25 a month at Hetzner, DigitalOcean or similar. This way rewrites do not depend on your laptop and nothing sleeps.
 
-1. Install Docker, then copy `.env.stack.example` to `.env` and fill it in (secrets from `openssl rand -hex 32`).
-2. Run `docker compose up -d --build`. This starts Postgres, migrations, the API and the web app.
-3. Install Ollama on the server, and run the worker as a service. Use `MODEL_EXTRA_BODY={"keep_alive":"-1"}` so the model never unloads.
-4. Put a reverse proxy with automatic HTTPS (for example Caddy) in front of ports 3000 and 8080, on your own domain.
-5. Set up daily database backups.
+1. Install Docker, then copy `.env.stack.example` to `.env` and fill it in (fresh secrets from `openssl rand -hex 32`).
+2. Run `docker compose --profile ai up -d --build` with `PIPELINE_MODE=external` and `RUN_STUB_WORKER=false` in `.env` (see `docs/LLM_DEPLOYMENT.md` for details). This starts Postgres, migrations, the API, the web app, Ollama, and the Python rewrite worker with `MODEL_EXTRA_BODY={"keep_alive":"-1"}`.
+3. Put a reverse proxy with automatic HTTPS (for example Caddy) in front of ports 3000 and 8080, on your own domain.
+4. Set up daily database backups.
 
 Then follow `docs/PLAY_STORE.md` to publish the Android app.
+
+## Pre-Production Secret Rotation Checklist
+
+Before switching from development/beta to a public production environment:
+
+- Confirm no `.env` files are tracked in git (`git ls-files "*.env" ".env" "backend/.env" "pipeline/.env"` returns empty).
+- Generate **fresh, unique** production values (`openssl rand -hex 32`) for `POSTGRES_PASSWORD`, `JWT_SECRET`, `PIPELINE_API_KEY`, and `MODEL_API_KEY` (never reuse local dev `.env` secrets).
+- Rotate `SMTP_PASS` (Gmail app password) and any Razorpay / RevenueCat webhook secrets if they were ever shared outside the production secret store.

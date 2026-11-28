@@ -52,3 +52,16 @@ final storePurchasesProvider = Provider<StorePurchases>((ref) {
   if (key.isEmpty || userId == null) return const UnavailableStorePurchases();
   return RevenueCatStorePurchases(apiKey: key, userId: userId);
 });
+
+/// Whether web checkout (Razorpay) is configured on the backend.
+/// Returns true on non-web or in mock mode so store logic is unaffected.
+final webBillingAvailableProvider = FutureProvider<bool>((ref) async {
+  if (!kIsWeb) return true;
+  final config = ref.watch(appConfigProvider);
+  if (config.useMock) return true;
+  try {
+    return await ref.watch(billingRepositoryProvider).razorpayEnabled();
+  } catch (_) {
+    return false;
+  }
+});

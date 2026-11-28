@@ -11,6 +11,12 @@
 # runs as the in-process stub unless PIPELINE_MODE=external and a worker
 # is running (see pipeline/README.md). For a public deployment put both
 # ports behind a TLS reverse proxy and set the URLs in .env accordingly.
+#
+# AI Rewrites: To enable real AI rewrites instead of the stub, set
+# PIPELINE_MODE=external, RUN_STUB_WORKER=false, and a strong
+# PIPELINE_API_KEY in .env, then run:
+#   docker compose --profile ai up -d --build
+# See docs/LLM_DEPLOYMENT.md for the full guide.
 services:
   db:
     image: postgres:16
@@ -80,5 +86,68 @@ services:
     ports:
       - "${WEB_PORT:-8080}:8080"
 
+  # --- Optional: Real AI rewrite services (--profile ai) ---
+  # Run with: docker compose --profile ai up -d --build
+  # Requires PIPELINE_MODE=external, RUN_STUB_WORKER=false, and PIPELINE_API_KEY in .env.
+  ollama:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # Uncomment the deploy block below for GPU acceleration (requires
+    # nvidia-container-toolkit). CPU-only works but is slower (~14s/rewrite).
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  ollama-pull:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5:3b}"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    restart: "no"
+
+  pipeline:
+    profiles: ["ai"]
+    build:
+      context: .
+      dockerfile: Dockerfile.pipeline
+    image: talkitout-pipeline
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      ollama-pull:
+        condition: service_completed_successfully
+    environment:
+      PIPELINE_BACKEND_BASE_URL: http://api:3000
+      PIPELINE_API_KEY: ${PIPELINE_API_KEY:-}
+      MODEL_ENDPOINT: http://ollama:11434/v1/chat/completions
+      MODEL_ID: ${OLLAMA_MODEL:-qwen2.5:3b}
+      MODEL_API_KEY: ""
+      MODEL_TEMPERATURE: "0.2"
+      MODEL_MAX_TOKENS: "1024"
+      MODEL_REQUEST_TIMEOUT_SECONDS: "120"
+      MODEL_KEEP_WARM_SECONDS: "600"
+      MODEL_EXTRA_BODY: '{"keep_alive":"-1"}'
+      PIPELINE_VERSION: "talkitout-pipeline 0.6.0"
+      PIPELINE_LOG_LEVEL: INFO
+
 volumes:
   pgdata:
+  ollama_data:

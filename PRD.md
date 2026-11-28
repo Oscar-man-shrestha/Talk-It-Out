@@ -14,7 +14,7 @@
 In conventional workplace tools (Slack, Teams, Email, in-person meetings), critical dissenting opinions are withheld because individual contributors fear social friction or career retribution. When candid feedback is shared, it is often expressed aggressively or defensively, creating friction and polarization.
 
 **Talk It Out solves this through a dual-shielded deliberation model:**
-1. **Per-Message Mathematical Anonymity:** Contributors can shield their identity on a per-message basis. Peers only ever see *"Anonymous user"*, signed with ephemeral blinded keys.
+1. **Per-Message Moderation-Backed Anonymity:** Contributors can shield their identity on a per-message basis. When a message is published anonymously, `author_id` is set to `NULL` in the `published_messages` table and peers only ever see *"Anonymous user"*. The group's Controller can see the original author in the review queue — anonymity is enforced against peers, not against moderation.
 2. **AI Non-Adversarial Tone Synthesis:** Raw submissions undergo automated natural language processing (NLP) to remove accusatory, aggressive, or passive-aggressive language while preserving 100% of the underlying technical substance and actionable intent.
 3. **Controller Governance:** A designated room Controller / Moderator inspects the AI proposal alongside the contributor's raw draft, accepting the polished synthesis into the public chat or rejecting it.
 4. **Transparent Parity & Psychological Safety:** Controllers post direct announcements with identical modern chat ergonomics, eliminating power asymmetry while preserving clear role clarity.
@@ -40,7 +40,7 @@ In conventional workplace tools (Slack, Teams, Email, in-person meetings), criti
 - **Need:** Wants to raise concerns about rushed sprint deadlines, architectural debt, or compensation equity without being branded as uncooperative.
 - **Key Capabilities:**
   - Submit messages in groups where enrolled as Contributor.
-  - Toggle "Anonymous message" with immediate cryptographic disclosure.
+  - Toggle "Anonymous message" with clear disclosure that anonymous messages are hidden from the group but visible to the controller.
   - Track submission status in "My messages" without peers seeing original text.
   - React with emojis, reply to messages, browse public feed, build profile.
 
@@ -97,7 +97,7 @@ In conventional workplace tools (Slack, Teams, Email, in-person meetings), criti
   - Role filter chips: `All Groups`, `Controller` (where user moderates), `Contributor` (where user participates).
   - Sort ordering: `Recent Activity` vs `Alphabetical`.
   - Floating Action Button: Quick access to the Create Group wizard.
-  - Psychological Safety Banner: Explains zero-knowledge peer decoupling to build user trust.
+  - Psychological Safety Banner: Explains that anonymous messages are hidden from peers but visible to the controller, building user trust through transparency.
 
 ### 4.3 WhatsApp / Instagram-Style Deliberation Chat
 - **Description:** Real-time conversational group interface combining WhatsApp ergonomics with Instagram floating emoji reactions.
@@ -105,7 +105,7 @@ In conventional workplace tools (Slack, Teams, Email, in-person meetings), criti
 - **Features in Screen:**
   - **Monochrome Precision Visuals:** High-contrast, clean black & white theme (`#FFFFFF` canvas, `#FAFAFA` sub-surface, `#09090B` outgoing bubbles, white incoming bubbles with `#E4E4E7` borders).
   - **Sender Marks:** Distinct avatar badges with participant initials or anonymous visibility-off shield.
-  - **Shielded Badges:** Messages submitted anonymously render with an explicit `Shielded` chip and display name `"Anonymous user"`. Real sender is mathematically stripped from the published model.
+  - **Shielded Badges:** Messages submitted anonymously render with an explicit `Shielded` chip and display name `"Anonymous user"`. The published model enforces `author_id = NULL` for anonymous messages via a database `CHECK` constraint — the real sender is architecturally absent from all group-facing data, APIs, and UI.
   - **Floating Emoji Reactions Bar:** Long-press or tap reaction button displays Instagram/WhatsApp-style floating pill (`❤️`, `👍`, `😂`, `😮`, `😢`, `🔥`, and `+` emoji sheet).
   - **Reaction Counter Badges:** Interactive badges pinned to the bottom corner of message bubbles displaying live count and highlighting if the current user reacted.
   - **Quoted Reply Bar:** Tapping reply docks the message above the composer with an accent bar and truncated quote snippet.
@@ -170,14 +170,14 @@ In conventional workplace tools (Slack, Teams, Email, in-person meetings), criti
 
 ### 4.12 Public Profile & Identity Studio
 - **Description:** Professional identity page with real file image uploads.
-- **Why Added:** Users want professional identity representation while maintaining fine-grained control over zero-knowledge identity decoupling.
+- **Why Added:** Users want professional identity representation while controlling how they appear in groups and in the community feed.
 - **Features:**
   - Real file upload for Profile Picture and Cover Photo (local device image picker generating base64 Data URLs or direct uploads).
   - Professional headline, location, bio summary, and social links (LinkedIn, GitHub, Personal Website).
   - Interactive Experience timeline (add, edit, delete job positions).
   - Education history (add, edit, delete degrees).
   - Dynamic Skills tags (add/remove skills).
-  - Zero-Knowledge identity salt rotation & tone style preference selector.
+  - Tone style preference selector (professional, direct, socratic, empathetic).
 
 ### 4.13 Multi-Device Responsive Architecture
 - **Description:** Seamless adaptation across Mobile (< 600px), Tablet (600–900px), and Desktop/Ultrawide (>= 900px).
@@ -187,9 +187,10 @@ In conventional workplace tools (Slack, Teams, Email, in-person meetings), criti
 
 ## 5. Non-Functional Requirements & Security Invariants
 
-1. **Zero-Knowledge Identity Decoupling:**
-   - Group-facing models (`PublishedMessage`) must **never** contain the original raw text, original author ID, or blinded key seed.
+1. **Moderation-Backed Anonymity (Peer-Level):**
+   - Group-facing models (`PublishedMessage`) must **never** contain the original raw text or original author ID for anonymous messages. The database enforces `author_id IS NULL` when `is_anonymous = true` via a `CHECK` constraint.
    - Database queries for group chat must return `sender = NULL` for anonymous messages.
+   - **Important:** The `raw_messages` table retains the `author_id` for the group Controller's review queue. Anonymity is enforced against peers and the public API, not against the designated moderator or database administrators. This trade-off enables human-in-the-loop content moderation.
 2. **Controller Isolation:**
    - `RawMessage` records are strictly restricted to the Controller of that specific group. Contributor APIs must return HTTP 403 Forbidden if accessed by non-controllers.
 3. **No "Show Original" Leakage:**

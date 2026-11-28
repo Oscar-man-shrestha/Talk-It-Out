@@ -127,6 +127,9 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
   Widget build(BuildContext context) {
     final ent = ref.watch(entitlementsProvider).value ?? Entitlements.free;
     final store = ref.watch(storePurchasesProvider);
+    final webBillingAvailable =
+        ref.watch(webBillingAvailableProvider).value ?? !kIsWeb;
+    final checkoutAvailable = store.available && webBillingAvailable;
     final hPad = pageHPad(MediaQuery.sizeOf(context).width, maxContent: 760);
     return Scaffold(
       backgroundColor: Brand.canvas,
@@ -191,7 +194,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                 : _PriceCard(
                     price: _storePrice ?? AppStrings.premiumPrice,
                     busy: _busy,
-                    available: store.available,
+                    available: checkoutAvailable,
                     onBuy: _buy,
                   ),
           ),

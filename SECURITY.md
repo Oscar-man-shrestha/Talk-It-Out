@@ -1,6 +1,6 @@
 # Security & Privacy Policy 🛡️
 
-Talk It Out is engineered from the ground up for psychological safety and zero-knowledge privacy. We take security, identity decoupling, and vulnerability disclosure with the utmost seriousness.
+Talk It Out is engineered from the ground up for psychological safety and moderation-backed privacy. We take security, identity protection, and vulnerability disclosure with the utmost seriousness.
 
 ---
 
@@ -17,10 +17,10 @@ Only the latest release branch receives active security updates and patches:
 
 ## 🛡️ Core Security & Privacy Commitments
 
-1. **Zero-Knowledge Decoupling:** In public deliberation rooms, anonymous messages have their `author_id` set to `NULL` at the database level and emit `sender: null` across all API and WebSocket streams.
+1. **Moderation-Backed Anonymity:** In group chats, anonymous messages have their `author_id` set to `NULL` in the `published_messages` table (enforced by a database `CHECK` constraint) and emit `sender: null` across all APIs. Anonymity is enforced against peers and the public API. The group Controller can see the original author in the review queue (`raw_messages`), and database administrators have access to `raw_messages` records. This design enables human-in-the-loop content moderation while protecting contributor identity from group members.
 2. **Hardware-Backed Storage:** Authentication tokens and session secrets are stored strictly within `flutter_secure_storage` (iOS Keychain, Android KeyStore, encrypted local enclaves). Tokens are never written to unencrypted LocalStorage or application logs.
 3. **No Profiling or Probing:** Submissions that are rejected by room controllers receive zero feedback strings to prevent automated trial-and-error probing attacks against AI moderation or identity filters.
-4. **Isolated Memory Enclaves:** The internal raw representation of a message (`RawMessage`) is cryptographically and architecturally barred from group-facing code.
+4. **Isolated Access Control:** The internal raw representation of a message (`RawMessage`) is architecturally barred from group-facing code. A static test (`test/no_raw_message_import_test.dart`) enforces that no group-facing or contributor-facing code imports the `RawMessage` model.
 
 ---
 

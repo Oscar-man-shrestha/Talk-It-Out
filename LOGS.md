@@ -12,7 +12,7 @@ Rules for this file:
 
 ## Status Snapshot
 
-**Last updated:** 2026-11-28 (IST, Run 128: Runs 112-127 committed; collaborator branch merged)
+**Last updated:** 2026-11-28 (IST, Run 132: Addressed actionable P1 audit items — web CSP headers, gating unconfigured Razorpay web checkout, and pre-prod secret-rotation checklist; Flutter gates hung in sandbox and must be run locally)
 **Current phase:** Complete; all four test suites green. Run 105's fixes are pushed and `stack-ci` is green; `backend-ci` is green again as of `b6758f8` (Run 107; confirmed in Run 108), including the Docker smoke test. Verified end to end in Run 101: Postgres, Express backend, Python worker with a local Qwen2.5-3B model (Ollama), and the Flutter web app all run together, now with live updates. Every visible control does something real, including review history, comment moderation and photos in chat. `npm run check:live` passes 75/75 including real AI rewrites. Branch `temp/project-completion-run070`.
 **Overall status:**
 The repo is a three-layer product: Flutter client (`lib/`), Express/PostgreSQL backend (`backend/`), and a Python rewrite worker (`pipeline/`). Feature-first Flutter structure, Riverpod repositories (mock vs API via `USE_MOCK`), GoRouter review-route guards, and `RawMessage` isolation remain intact. Screens are wired to the backend (Run 071 onward). Rewrites run on a local Qwen2.5-3B model through Ollama (Run 081). Run 110 made rewrites faster and more reliable (model kept warm while the worker runs; one corrected attempt when a rewrite drops meaning) and fixed three review/profile display bugs. Latest gates are in Run 110: Flutter 170, pipeline 167, live check 84/84 (backend source unchanged since Run 105: 300).
@@ -4212,3 +4212,123 @@ _The entries below were written on the branch `fix/backend-auth-ui-cleanup` (Mit
   - [x] No "show original" UI anywhere
   - [x] Anonymity disclosure unchanged
   - [x] No secrets committed
+
+### Run 129: Verify AUDIT_REPORT.md
+- **Date/time:** 2026-11-28 16:23 (IST)
+- **Agent/tool:** Antigravity (Gemini)
+- **Phase:** Audit / Verification (read-only except LOGS.md)
+- **Prompt / task:** Go through `AUDIT_REPORT.md` and verify its claims against the repository.
+- **Result:** Completed
+- **Summary:** Verified `AUDIT_REPORT.md` against the actual codebase, git status, and `LOGS.md`. Found that the report is largely inaccurate: multiple cited files do not exist (`backend/src/routes/review.ts`, `backend/src/middleware/logger.ts`, `lib/features/groups/ui/anonymous_checkbox.dart`, `lib/core/data/mock_data.dart`, `lib/features/feed/ui/feed_list.dart`, `lib/core/ui/avatar.dart`, `lib/features/profile/ui/avatar_widget.dart`), `.env` is gitignored (not committed), rate limiting (`express-rate-limit`), health checks (`/health`, `/ready`), refresh-token revocation (`DELETE /refresh-tokens`), prompt-injection defenses (`pipeline/talkitout_pipeline/adversarial.py`), and CI workflows (`.github/workflows/*.yml`) are all present, and Section 4's "Verified" 1-hour JWT expiry claim contradicts `backend/src/config.ts` (`'7d'` default) and `backend/src/tokens.ts` (`appConfig.jwtExpiresIn`).
+- **Files created:** none
+- **Files modified:** `LOGS.md`
+- **Files deleted:** none
+- **Dependencies added:** none
+- **Commands run and results:**
+  - `git ls-files .env` / `git check-ignore -v .env` -> `.env` is untracked and gitignored (`.gitignore:51`)
+  - File-existence & `Select-String` checks across `backend/src/`, `pipeline/`, `lib/`, `test/`, `pubspec.yaml`, `web/index.html`, `.github/workflows/`, `CURSOR_FRONTEND_BRIEF.md`, `README.md` -> pass
+  - `dart format .` / `flutter analyze` / `flutter test` -> not run (no code or test files modified)
+- **Docs updated:** `LOGS.md` only
+- **Assumptions / decisions:** none
+- **Issues / blockers / known bugs:** `AUDIT_REPORT.md` contains fabricated/stale claims and non-existent file paths; it should not be used as an accurate audit without rewriting it from direct repository evidence.
+- **Hard-rules check:**
+  - [x] Group-facing code uses only PublishedMessage (no RawMessage import)
+  - [x] No "show original" UI anywhere
+  - [x] Anonymity disclosure unchanged
+  - [x] No logging of message text or sender identity
+  - [x] No out-of-scope feature added
+  - [x] No backend/NLP/DB/frontend code modified
+- **Next steps:** Same as Run 128 (awaiting user OK to push Run 128 commits and review PR #3; optionally regenerate or remove `AUDIT_REPORT.md`).
+
+### Run 130: Verification of Comprehensive 360° AUDIT_REPORT.md
+- **Date/time:** 2026-11-28 16:46 (IST)
+- **Agent/tool:** Antigravity (Gemini 3.8 Flash)
+- **Phase:** Audit / Verification (read-only verification of AUDIT_REPORT.md)
+- **Prompt / task:** "Go through @AUDIT_REPORT.md and verify"
+- **Result:** Completed (verified accurate)
+- **Summary:** Verified the comprehensive 405-line 360° `AUDIT_REPORT.md` against codebase truth. The document accurately reconciles previous hallucinations (C-001 through C-034), confirms real findings (A-01 through A-11), and aligns with execution results:
+  1. **Anonymity Reality (A-01 / C-028):** Verified that `PRD.md:17` and `SECURITY.md:3,20,23` promise "zero-knowledge / cryptographic / mathematical" anonymity, which directly contradicts `backend/migrations/001_init.sql:60-74` (moderation-backed anonymity where `raw_messages` stores `author_id` for controllers).
+  2. **Pipeline Tests:** Ran `python -m unittest discover -s tests -t .` in `pipeline/` -> exactly 200 passed (0.035s).
+  3. **Backend Tests:** Ran `npm test` in `backend/` -> exactly 30 passed, 297 skipped, 2 failed due to sandbox loopback socket restrictions (`connect EACCES 127.0.0.1:5433` and `55992`), matching the audit report's observations.
+  4. **Security & Auth:** Verified Argon2, DUMMY_HASH, pinned HS256, rotating refresh tokens with family revocation (`backend/src/routes/refresh.ts:88-95`), rate limiting (`app.ts:102-121`), health endpoints (`/health` and `/ready` in `index.ts:59-75`), and password reset 404 behavior (`passwordReset.ts:16-18`).
+  5. **Data & Storage:** Verified 5 MB image cap, EXIF/metadata stripping, and Postgres `bytea` storage in `attachments.ts:11,55-80`. Verified `DELETE /users/me` exists in `account.ts` and confirmed absence of GDPR/DPDP export (`GET /users/me/export`).
+  6. **Minor File Path Discrepancy:** Noted that review screens live in `lib/features/review/review_detail_screen.dart` (no `ui/` subfolder), and Razorpay routes live in `backend/src/billing-razorpay.ts` (not `routes/`).
+- **Files created:** none
+- **Files modified:** `LOGS.md`
+- **Files deleted:** none
+- **Dependencies added:** none
+- **Commands run and results:**
+  - `python -m unittest discover -s tests -t .` (pipeline): 200 passed (0.035s)
+  - `npm test` (backend): 30 passed, 297 skipped, 2 failed (sandbox EACCES)
+  - File content & grep checks against `PRD.md`, `SECURITY.md`, `001_init.sql`, `app.ts`, `refresh.ts`, `account.ts`, `attachments.ts`, `web/index.html`, `billing.ts`, `billing-razorpay.ts`, `review_detail_screen.dart`, `login_screen.dart`.
+- **Docs updated:** `LOGS.md`
+- **Assumptions / decisions:** none
+- **Issues / blockers / known bugs:** None newly introduced. `AUDIT_REPORT.md` is verified as ready and accurate.
+- **Hard-rules check:**
+  - [x] Group-facing code uses only PublishedMessage (`test/no_raw_message_import_test.dart` verified)
+  - [x] No "show original" UI anywhere
+  - [x] Anonymity disclosure unchanged
+  - [x] No raw message text or sender identity logged
+  - [x] No backend/NLP/DB/frontend code modified
+- **Next steps:** Same as Run 128 (awaiting user OK to push Run 128 commits and review PR #3; complete pre-launch roadmap items A-01 to A-03 in AUDIT_REPORT.md).
+
+### Run 131: Fix P0 Audit Blockers (A-01 and A-02)
+- **Date/time:** 2026-11-28 17:00 (IST)
+- **Agent/tool:** Antigravity (Claude Opus 4.6 (Thinking) + Gemini 4 Hydrogen (Medium))
+- **Phase:** Docs / Ops (P0 Audit Remediation)
+- **Prompt / task:** "Fix the P0 Blockers" (from `AUDIT_REPORT.md`: A-01 and A-02)
+- **Result:** Completed
+- **Summary:**
+  1. **A-01 (Anonymity Documentation Alignment):** Updated `PRD.md` and `SECURITY.md` to remove inaccurate "zero-knowledge", "mathematical anonymity", "blinded keys", and "cryptographically barred" claims. Replaced them with accurate descriptions of the moderation-backed anonymity model (`published_messages` enforces `author_id IS NULL` for anonymous messages via `CHECK` constraint; `raw_messages` retains `author_id` for the group Controller's review queue; `RawMessage` isolation is enforced architecturally and via `test/no_raw_message_import_test.dart`).
+  2. **A-02 (Persistent LLM & Worker Deployment):** Created `Dockerfile.pipeline` (Python 3.13-slim, zero third-party deps, non-root `worker` user), added optional `ollama`, `ollama-pull`, and `pipeline` services under `profiles: ["ai"]` in `docker-compose.yml` (with `ollama_data` volume and `PIPELINE_API_KEY: ${PIPELINE_API_KEY:-}` so `stack-ci` stays unaffected), updated `.env.stack.example` with `OLLAMA_MODEL=qwen2.5:3b`, and created `docs/LLM_DEPLOYMENT.md` covering both Docker Compose `--profile ai` and dedicated GPU vLLM hosting + verification (`smoke_model.py` and `npm run check:live`).
+- **Files created:** `Dockerfile.pipeline`, `docs/LLM_DEPLOYMENT.md`
+- **Files modified:** `PRD.md`, `SECURITY.md`, `docker-compose.yml`, `.env.stack.example`, `LOGS.md`
+- **Files deleted:** none
+- **Dependencies added:** none
+- **Commands run and results:**
+  - `python -m unittest discover -s tests -t .` (in `pipeline/`) -> 200 passed (0.042s)
+  - `docker compose -f docker-compose.yml config --quiet` -> failed in Windows sandbox (`C:\Users\mithu\.docker\config.json: Access is denied`, `unknown shorthand flag: 'f'`)
+  - `dart format .` / `flutter analyze` / `flutter test` -> not run (no Dart/Flutter files modified)
+- **Docs updated:** `PRD.md`, `SECURITY.md`, `docs/LLM_DEPLOYMENT.md`, `.env.stack.example`, `LOGS.md`
+- **Assumptions / decisions:** Used Docker Compose `profiles: ["ai"]` with `PIPELINE_API_KEY: ${PIPELINE_API_KEY:-}` so default `docker compose up -d --build` (and `stack-ci.yml`) continues to run cleanly without requiring Ollama or `PIPELINE_API_KEY` unless the `ai` profile is explicitly enabled.
+- **Issues / blockers / known bugs:** `docker compose` validation and live container/model execution (`smoke_model.py`, `npm run check:live`) could not be run in the Windows sandbox and remain to be verified on a Docker/GPU host.
+- **Hard-rules check:**
+  - [x] Group-facing code uses only PublishedMessage (no RawMessage import)
+  - [x] No "show original" UI anywhere
+  - [x] Anonymity disclosure unchanged
+  - [x] No raw message text or sender identity logged
+  - [x] No out-of-scope feature added
+  - [x] No Flutter/backend/NLP code logic modified
+- **Next steps:** Run `docker compose --profile ai up -d --build` on a host with Docker (and optionally GPU) to verify live `ollama` + `pipeline` startup, then run `smoke_model.py` and `npm run check:live` (for C-034); address P1 items (`A-03`, `A-05`, `C-029`, `C-034`) as needed.
+
+### Run 132: Address High-Priority (P1) Audit Items
+- **Date/time:** 2026-11-28 17:06 (IST)
+- **Agent/tool:** Antigravity (Gemini 4 Hydrogen (Medium))
+- **Phase:** Fix / Hardening (P1 Audit Remediation)
+- **Prompt / task:** "Finish the high priority tasks" (from `AUDIT_REPORT.md`)
+- **Result:** Partial (in-scope code/config/docs completed; external/backend/live-host P1s documented)
+- **Summary:**
+  1. **Web CSP (`C-017` / `C-022`):** Added `Content-Security-Policy` header to `docker/nginx-web.conf` and matching `<meta http-equiv="Content-Security-Policy">` to `web/index.html`, permitting Flutter Web/CanvasKit (`'wasm-unsafe-eval'`, `blob:` workers), Google Sign-In, and Razorpay Checkout while restricting `object-src 'none'` and `base-uri 'self'`.
+  2. **Unconfigured Billing Guard (`A-03`):** Added `webBillingAvailableProvider` in `lib/features/premium/premium_providers.dart` (checks `billingRepositoryProvider.razorpayEnabled()` on web when `!useMock`) and updated `PremiumScreen` (`lib/features/premium/premium_screen.dart`) so the web Subscribe button is hidden (showing `AppStrings.premiumStoreUnavailable`) when Razorpay is unconfigured on the backend.
+  3. **Secret Hygiene (`C-029`):** Verified `git ls-files "*.env" ".env" "backend/.env" "pipeline/.env"` is empty, and added the Pre-Production Secret Rotation Checklist to `docs/DEPLOY.md`.
+  4. **Out-of-scope / External P1s:** `A-05`/`C-030` (Redis-backed rate limiting in `backend/src/`) is out of scope per `AGENTS.md` section 1 (backend Express/Redis code) and only needed when scaling >1 API instance; `C-034` (`smoke_model.py` live adversarial check) and `A-03` KYC/store setup require external credentials/GPU host.
+- **Files created:** none
+- **Files modified:** `docker/nginx-web.conf`, `web/index.html`, `lib/features/premium/premium_providers.dart`, `lib/features/premium/premium_screen.dart`, `docs/DEPLOY.md`, `LOGS.md`
+- **Files deleted:** none
+- **Dependencies added:** none
+- **Commands run and results:**
+  - `git ls-files "*.env" ".env" "backend/.env" "pipeline/.env"` -> empty (0 tracked `.env` files)
+  - `dart format lib/features/premium/premium_providers.dart lib/features/premium/premium_screen.dart` -> hung in Windows sandbox and cancelled
+  - `flutter analyze lib/features/premium/premium_providers.dart lib/features/premium/premium_screen.dart` -> hung >30s in Windows sandbox and cancelled
+  - `flutter test` -> not run (Flutter/Dart CLI hangs in Windows sandbox)
+- **Docs updated:** `docs/DEPLOY.md`, `LOGS.md`
+- **Assumptions / decisions:** `webBillingAvailableProvider` defaults to `false` on web while loading (`!kIsWeb`), preventing a brief Subscribe button flash when Razorpay is unconfigured; in `USE_MOCK=true` or non-web builds it returns `true` so existing mock and mobile store flows are unchanged.
+- **Issues / blockers / known bugs:** `dart format`, `flutter analyze`, and `flutter test` could not complete in this Windows sandbox and must be run outside the sandbox before pushing.
+- **Hard-rules check:**
+  - [x] Group-facing code uses only PublishedMessage (no RawMessage import)
+  - [x] No "show original" UI anywhere
+  - [x] Anonymity disclosure unchanged
+  - [x] No raw message text or sender identity logged
+  - [x] No out-of-scope feature added
+  - [x] No backend/NLP/DB code modified
+- **Next steps:** Outside the sandbox, run `dart format .`, `flutter analyze`, and `flutter test`; complete external P1 items (`A-03` Razorpay KYC/store accounts, `C-034` `smoke_model.py` on live hosted LLM, `A-05` Redis rate limiting before multi-instance backend scaling).

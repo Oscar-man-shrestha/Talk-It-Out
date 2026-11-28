@@ -1,0 +1,24 @@
+# Python NLP rewrite worker. Zero external dependencies (stdlib only).
+#
+#   docker build -f Dockerfile.pipeline -t talkitout-pipeline .
+#   docker run --env-file pipeline/.env talkitout-pipeline
+#
+# The worker polls the backend's internal API and talks to a self-hosted
+# OpenAI-compatible LLM endpoint. It never opens a database connection.
+
+FROM python:3.13-slim
+
+WORKDIR /app
+
+# Copy only the pipeline source (no .env, no notebooks, no scripts).
+COPY pipeline/talkitout_pipeline/ talkitout_pipeline/
+
+# Compile to catch syntax errors at build time.
+RUN python -m compileall talkitout_pipeline
+
+# Non-root user for defense in depth.
+RUN useradd --create-home worker
+USER worker
+
+# Entry point: the polling worker loop.
+CMD ["python", "-m", "talkitout_pipeline"]

@@ -1,0 +1,8 @@
+# What the tests need (Run 161). The rewrite worker itself is stdlib only;
+# the assist server (Run 156) adds NumPy for the neural models, tokenizers
+# for their tokenizer, and pypdf / python-docx for reading resumes.
+numpy>=1.26
+tokenizers>=0.15
+pypdf>=4.0
+python-docx>=1.1
+pytest>=8.0

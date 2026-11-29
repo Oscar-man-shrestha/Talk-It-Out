@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talk It Out · Say it. Safely.</title>
+  <meta name="description" content="Talk It Out is a group chat where every message is rewritten for tone by AI and approved by a person before anyone sees it. Anonymous by choice. Safe by design.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --black: #000;
+      --ink: #F5F3EE;
+      --grey: #8E8B85;
+      --grey-2: #6E6B66;
+      --line: #1E1D1B;
+      --tile: #0C0C0B;
+      --tile-2: #151513;
+      --cream: #F1ECE2;
+      --cream-2: #E2D9C8;
+      --gold: #D9B26C;
+      /* Everything scales with the screen: phones up to big monitors. */
+      --max: clamp(320px, 74vw, 1360px);
+      --pad: clamp(18px, 3vw, 40px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--black); }
+    html.lenis, html.lenis body { height: auto; }
+    body {
+      background: var(--black); color: var(--ink);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-feature-settings: "cv11", "ss01", "ss03";
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+      overflow-x: hidden; line-height: 1.47;
+    }
+    a { color: inherit; text-decoration: none; }
+    img { display: block; }
+    .wrap { width: min(100%, var(--max)); margin: 0 auto; padding: 0 var(--pad); }
+
+    /* ---------- Nav ---------- */
+    .nav {
+      position: fixed; inset: 0 0 auto 0; z-index: 50; height: clamp(52px, 3.6vw, 68px);
+      background: rgba(0,0,0,.6);
+      backdrop-filter: saturate(180%) blur(22px); -webkit-backdrop-filter: saturate(180%) blur(22px);
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+    .nav .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: clamp(14px, 1vw, 18px); letter-spacing: -.02em; }
+    .brand-mark { width: clamp(26px, 1.8vw, 34px); height: clamp(26px, 1.8vw, 34px); border-radius: 9px; background: var(--cream); display: grid; place-items: center; }
+    .nav-links { display: flex; gap: clamp(22px, 2.4vw, 44px); font-size: clamp(13px, .9vw, 16px); color: #CFCBC3; }
+    .nav-links a { opacity: .8; transition: opacity .2s; }
+    .nav-links a:hover { opacity: 1; }
+    .nav-cta { font-size: clamp(13px, .9vw, 16px); font-weight: 600; background: var(--cream); color: #0B0B0C; padding: clamp(7px, .5vw, 10px) clamp(14px, 1.1vw, 20px); border-radius: 999px; }
+
+    /* ---------- Type ---------- */
+    .eyebrow { font-size: clamp(16px, 1.4vw, 24px); font-weight: 600; color: var(--grey); letter-spacing: -.01em; }
+    .display { font-size: clamp(46px, 9vw, 168px); line-height: 1.0; letter-spacing: -.055em; font-weight: 700; }
+    .headline { font-size: clamp(34px, 5.6vw, 104px); line-height: 1.04; letter-spacing: -.045em; font-weight: 700; }
+    .lede { font-size: clamp(18px, 1.6vw, 28px); line-height: 1.42; color: var(--grey); letter-spacing: -.015em; font-weight: 500; }
+    .lede strong { color: var(--ink); font-weight: 600; }
+    .silver {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 38%, #8E8B85 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .06em;
+    }
+    .cream {
+      background: linear-gradient(100deg, #FFFFFF 0%, #F1ECE2 35%, #C9BBA0 70%, #F7F1E6 100%);
+      background-size: 200% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .06em;
+      animation: sheen 8s ease-in-out infinite;
+    }
+    .gold {
+      background: linear-gradient(100deg, #F5E3B3 0%, #D9B26C 45%, #FFF1CF 60%, #B8893F 100%);
+      background-size: 200% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .06em;
+      animation: sheen 6s ease-in-out infinite;
+    }
+    @keyframes sheen { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    .links-row { display: flex; gap: clamp(18px, 2vw, 32px); justify-content: center; align-items: center; flex-wrap: wrap; margin-top: clamp(26px, 2.4vw, 44px); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; height: clamp(46px, 3.4vw, 60px); padding: 0 clamp(22px, 1.8vw, 34px); border-radius: 999px;
+      background: var(--cream); color: #0B0B0C; font-size: clamp(16px, 1.15vw, 20px); font-weight: 600; letter-spacing: -.01em;
+      box-shadow: 0 10px 40px -10px rgba(241,236,226,.45); transition: transform .25s, box-shadow .25s;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 16px 50px -10px rgba(241,236,226,.6); }
+    .link { color: var(--cream); font-size: clamp(16px, 1.15vw, 20px); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; opacity: .85; }
+    .link:hover { opacity: 1; text-decoration: underline; }
+
+    /* ---------- Hero ---------- */
+    .hero { padding-top: clamp(110px, 9vw, 170px); text-align: center; position: relative; overflow: hidden; }
+    .hero .eyebrow, .hero h1, .hero .lede, .hero .links-row { opacity: 0; }
+    .hero h1 { margin-top: 10px; }
+    .hero .lede { max-width: clamp(320px, 46vw, 860px); margin: clamp(18px, 1.6vw, 30px) auto 0; }
+    #spot {
+      position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 30%), rgba(241,236,226,.10), transparent 60%);
+    }
+    .hero > * { position: relative; z-index: 1; }
+    .stage { perspective: 2000px; margin-top: clamp(56px, 5vw, 100px); padding-bottom: clamp(80px, 8vw, 160px); position: relative; }
+    .aurora {
+      position: absolute; left: 50%; top: 12%; width: min(1400px, 120vw); height: 80%; transform: translateX(-50%);
+      background:
+        radial-gradient(closest-side, rgba(241,236,226,.20), transparent 70%),
+        radial-gradient(closest-side at 25% 60%, rgba(217,178,108,.16), transparent 70%),
+        radial-gradient(closest-side at 78% 55%, rgba(255,255,255,.10), transparent 70%);
+      filter: blur(50px); pointer-events: none;
+    }
+    .fan { position: relative; display: flex; justify-content: center; align-items: flex-end; transform-style: preserve-3d; will-change: transform; }
+    .fan .phone.side { position: absolute; bottom: 4%; left: 50%; margin-left: calc(var(--w) / -2); opacity: .92; }
+    .fan .left { transform: translateX(-62%) rotateY(18deg) rotateZ(-4deg) scale(.84); }
+    .fan .right { transform: translateX(62%) rotateY(-18deg) rotateZ(4deg) scale(.84); }
+    .chip-float {
+      position: absolute; z-index: 5; display: flex; align-items: center; gap: 8px;
+      padding: clamp(9px, .7vw, 14px) clamp(13px, 1vw, 20px); border-radius: 999px;
+      font-size: clamp(12px, .9vw, 16px); font-weight: 600; color: var(--ink);
+      background: rgba(28,27,25,.72); border: 1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px -20px rgba(0,0,0,.8); white-space: nowrap;
+    }
+    .chip-float i { width: 8px; height: 8px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 12px var(--cream); }
+    .cf1 { top: 12%; left: 6%; }
+    .cf2 { top: 40%; right: 4%; }
+    .cf3 { bottom: 20%; left: 10%; }
+
+    /* ---------- Phone (real screenshots) ---------- */
+    .phone {
+      --w: clamp(230px, 22vw, 420px);
+      width: var(--w); aspect-ratio: 9 / 19.3; position: relative; flex: none;
+      border-radius: calc(var(--w) * .17); padding: calc(var(--w) * .03);
+      background: linear-gradient(145deg, #57544F 0%, #1E1D1B 16%, #34322E 50%, #0F0E0D 84%, #48453F 100%);
+      box-shadow:
+        inset 0 0 0 1.5px rgba(255,255,255,.18),
+        inset 0 0 0 4px #0A0A0A,
+        0 60px 120px -30px rgba(0,0,0,.95),
+        0 30px 90px -30px rgba(241,236,226,.18);
+    }
+    .phone::before, .phone::after { content: ""; position: absolute; width: 3px; border-radius: 2px; background: #2E2C29; left: -3px; }
+    .phone::before { top: 22%; height: 8%; }
+    .phone::after { top: 33%; height: 8%; }
+    .screen { position: relative; width: 100%; height: 100%; border-radius: calc(var(--w) * .14); overflow: hidden; background: #0B0B0C; }
+    .screen img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+    .island { position: absolute; z-index: 5; top: 1.6%; left: 50%; transform: translateX(-50%); width: 30%; height: 3.4%; border-radius: 999px; background: #000; }
+    .glare {
+      position: absolute; inset: 0; z-index: 6; pointer-events: none;
+      background: linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 30%);
+    }
+    .screen .shot { position: absolute; inset: 0; }
+
+    /* ---------- Marquee ---------- */
+    .marquee { border-block: 1px solid var(--line); overflow: hidden; padding: clamp(18px, 1.6vw, 28px) 0; }
+    .marquee-track { display: flex; gap: clamp(28px, 3vw, 56px); width: max-content; animation: marquee 40s linear infinite; }
+    .marquee span { font-size: clamp(18px, 1.8vw, 32px); font-weight: 700; letter-spacing: -.03em; color: #3A3834; white-space: nowrap; display: inline-flex; align-items: center; gap: clamp(28px, 3vw, 56px); }
+    .marquee span::after { content: "✦"; color: var(--cream-2); font-size: .6em; }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+
+    /* ---------- Statement ---------- */
+    .statement { padding: clamp(110px, 16vh, 220px) 0; }
+    .statement p { font-size: clamp(28px, 4.3vw, 80px); line-height: 1.12; letter-spacing: -.035em; font-weight: 700; max-width: 22ch; }
+    .statement .w { color: #2B2A27; }
+
+    /* ---------- Story ---------- */
+    .story-in { min-height: 100vh; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: clamp(30px, 6vw, 120px); }
+    .steps { position: relative; height: clamp(300px, 26vw, 460px); }
+    .step { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; opacity: 0; }
+    .step:first-child { opacity: 1; }
+    .step .n { font-size: clamp(13px, .95vw, 17px); font-weight: 700; color: var(--cream-2); letter-spacing: .08em; text-transform: uppercase; }
+    .step h3 { font-size: clamp(32px, 4.2vw, 76px); line-height: 1.04; letter-spacing: -.045em; font-weight: 700; margin-top: 14px; }
+    .step p { margin-top: 18px; font-size: clamp(16px, 1.35vw, 23px); color: var(--grey); max-width: 32ch; line-height: 1.45; }
+    .progress { display: flex; gap: 6px; margin-top: 28px; }
+    .progress i { width: 30px; height: 3px; border-radius: 2px; background: #2B2A27; overflow: hidden; position: relative; }
+    .progress i b { position: absolute; inset: 0; background: var(--cream); transform: scaleX(0); transform-origin: left; }
+    .story .phone { --w: clamp(220px, 21vw, 400px); }
+    .story .shot { opacity: 0; }
+    .story .shot.s1 { opacity: 1; }
+
+    /* ---------- Bento ---------- */
+    .section { padding: clamp(110px, 12vw, 220px) 0; }
+    .center { text-align: center; }
+    .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(14px, 1.4vw, 24px); margin-top: clamp(50px, 5vw, 90px); }
+    .tile {
+      grid-column: span 2; background: var(--tile); border-radius: clamp(22px, 2vw, 34px); padding: clamp(26px, 2.4vw, 44px);
+      min-height: clamp(260px, 22vw, 420px); display: flex; flex-direction: column; position: relative; overflow: hidden;
+      border: 1px solid #191816; transition: border-color .3s;
+    }
+    .tile:hover { border-color: #2C2A26; }
+    .tile > * { position: relative; }
+    .tile.w3 { grid-column: span 3; }
+    .tile.w4 { grid-column: span 4; }
+    .tile .k { font-size: clamp(15px, 1.1vw, 20px); font-weight: 600; color: var(--grey); }
+    .tile .big { font-size: clamp(64px, 8vw, 150px); font-weight: 700; letter-spacing: -.06em; line-height: 1.02; margin-top: auto; }
+    .tile .cap { font-size: clamp(15px, 1.15vw, 20px); color: var(--grey); margin-top: 12px; line-height: 1.4; }
+    .tile .cap strong { color: var(--ink); font-weight: 600; }
+    .tile .glow { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(80px); opacity: .35; pointer-events: none; }
+    .tile .mini { position: absolute; right: clamp(-30px, -1vw, -10px); bottom: -24%; --w: clamp(150px, 12vw, 230px); transform: rotate(-8deg); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+    .chip { font-size: clamp(12px, .95vw, 16px); font-weight: 600; padding: 7px 13px; border-radius: 999px; background: #1C1B19; color: #E8E3D9; display: inline-flex; align-items: center; gap: 7px; }
+    .chip i { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* ---------- Gallery ---------- */
+    .gallery { overflow: hidden; }
+    .gallery-head { padding-top: clamp(80px, 7vw, 130px); }
+    .track { display: flex; gap: clamp(16px, 1.6vw, 28px); padding: clamp(36px, 3vw, 56px) var(--pad) clamp(70px, 6vw, 110px); width: max-content; will-change: transform; }
+    .slide {
+      width: clamp(290px, 34vw, 620px); height: clamp(460px, calc(100vh - 360px), 720px); border-radius: clamp(24px, 2vw, 36px);
+      background: var(--tile-2); padding: clamp(26px, 2.4vw, 44px) clamp(26px, 2.4vw, 44px) 0; display: flex; flex-direction: column;
+      position: relative; overflow: hidden; flex: none; border: 1px solid #1E1D1B;
+    }
+    .slide h4 { font-size: clamp(24px, 2.4vw, 42px); line-height: 1.08; letter-spacing: -.035em; font-weight: 700; }
+    .slide p { color: var(--grey); font-size: clamp(15px, 1.15vw, 20px); margin-top: 10px; max-width: 34ch; }
+    .slide .phone { --w: clamp(180px, 15vw, 280px); margin: auto auto 0; transform: translateY(18%); }
+    .slide .duo { display: flex; gap: 14px; justify-content: center; margin-top: auto; }
+    .slide .duo .phone { margin: 0; --w: clamp(150px, 12vw, 230px); }
+
+    /* ---------- Safety ---------- */
+    .safety { padding: clamp(120px, 12vw, 220px) 0; text-align: center; position: relative; overflow: hidden; }
+    .safety .halo2 { position: absolute; left: 50%; top: 40%; width: 900px; height: 600px; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,90,80,.15), transparent 70%); filter: blur(30px); pointer-events: none; }
+    .blocked { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 900px; margin: 48px auto 0; }
+    .blocked span { font-size: clamp(14px, 1vw, 18px); font-weight: 600; padding: 10px 16px; border-radius: 999px; color: #FF8A80; background: rgba(255,80,70,.08); border: 1px solid rgba(255,80,70,.22); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+    .ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1000px; margin: 72px auto 0; text-align: left; }
+    .rung { background: var(--tile); border: 1px solid #191816; border-radius: 24px; padding: clamp(22px, 2vw, 34px); }
+    .rung .s { font-size: clamp(13px, .95vw, 17px); color: var(--grey); font-weight: 600; }
+    .rung .r { font-size: clamp(24px, 2vw, 36px); font-weight: 700; letter-spacing: -.035em; margin-top: 18px; line-height: 1.1; }
+
+    /* ---------- Premium ---------- */
+    .premium { padding: clamp(120px, 12vw, 220px) 0; text-align: center; background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(217,178,108,.14), transparent 70%); }
+    .perks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #1E1D1B; border-radius: 28px; overflow: hidden; margin-top: 72px; text-align: left; border: 1px solid #1E1D1B; }
+    .perk { background: #000; padding: clamp(24px, 2.2vw, 40px); min-height: clamp(180px, 14vw, 260px); display: flex; flex-direction: column; transition: background .3s; }
+    .perk:hover { background: #0E0D0B; }
+    .perk b { display: block; font-size: clamp(17px, 1.3vw, 24px); font-weight: 700; letter-spacing: -.02em; margin-top: auto; }
+    .perk span { color: var(--grey); font-size: clamp(14px, 1vw, 18px); margin-top: 6px; line-height: 1.4; }
+
+    .final { padding: clamp(140px, 14vw, 260px) 0 clamp(120px, 12vw, 220px); text-align: center; }
+    footer { border-top: 1px solid var(--line); color: var(--grey-2); font-size: clamp(12px, .85vw, 15px); }
+    footer .wrap { height: 64px; display: flex; align-items: center; justify-content: space-between; }
+    footer nav { display: flex; gap: 20px; }
+    footer a:hover { color: var(--ink); }
+
+    .rv { opacity: 0; transform: translateY(40px); }
+    .static .rv, .static .hero .eyebrow, .static .hero h1, .static .hero .lede, .static .hero .links-row { opacity: 1; transform: none; }
+    .static .statement .w { color: var(--ink); }
+    .static .steps { height: auto; display: grid; gap: 40px; }
+    .static .step { position: relative; opacity: 1; }
+    .static .progress { display: none; }
+    .static .track { overflow-x: auto; width: 100%; }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .fan .side { display: none; }
+      .phone { --w: min(70vw, 300px); }
+      .cf1 { left: 0; top: 6%; } .cf2 { right: 0; top: 46%; } .cf3 { left: 2%; bottom: 14%; }
+      .story-in { grid-template-columns: 1fr; min-height: 100vh; padding: 70px 0 30px; gap: 22px; align-content: center; justify-items: center; }
+      .story-in > div:first-child { justify-self: stretch; }
+      .steps { height: 220px; }
+      .step h3 { font-size: 32px; }
+      .step p { font-size: 16px; margin-top: 10px; }
+      .progress { margin-top: 12px; }
+      .story .phone { --w: min(210px, calc((100vh - 400px) * 0.46)); }
+      .bento { grid-template-columns: 1fr; }
+      .tile, .tile.w3, .tile.w4 { grid-column: auto; }
+      .ladder { grid-template-columns: 1fr; }
+      .perks { grid-template-columns: 1fr 1fr; }
+      .slide { width: 82vw; height: 560px; }
+    }
+    @media (max-width: 560px) {
+      .perks { grid-template-columns: 1fr; }
+      .chip-float { font-size: 11.5px; padding: 8px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .cream, .gold, .marquee-track { animation: none; } }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Talk It Out">
+        <span class="brand-mark"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
+        Talk It Out
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#safety">Safety</a>
+        <a href="#premium">Premium</a>
+        <a href="./#/login">Sign in</a>
+      </nav>
+      <a class="nav-cta" href="./#/register">Get started</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="hero">
+      <div id="spot" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="eyebrow">Talk It Out</div>
+        <h1 class="display silver">Say it. <span class="cream">Safely.</span></h1>
+        <p class="lede">The group chat where every message is <strong>rewritten for tone</strong> and <strong>approved by a person</strong> before anyone sees it.</p>
+        <div class="links-row">
+          <a class="btn" href="./#/register">Get started free <span aria-hidden="true">→</span></a>
+          <a class="link" href="#how">See how it works <span aria-hidden="true">›</span></a>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="aurora" aria-hidden="true"></div>
+        <div class="fan" id="fan">
+          <div class="phone side left" aria-hidden="true"><div class="screen"><img src="shots/feed.jpg" alt="" loading="eager"><div class="glare"></div></div></div>
+          <div class="phone center" role="img" aria-label="The Talk It Out app: your groups">
+            <div class="screen"><img src="shots/groups.jpg" alt="" loading="eager"><div class="glare"></div></div>
+          </div>
+          <div class="phone side right" aria-hidden="true"><div class="screen"><img src="shots/review.jpg" alt="" loading="eager"><div class="glare"></div></div></div>
+          <div class="chip-float cf1"><i></i>Rewritten for tone</div>
+          <div class="chip-float cf2"><i></i>Anonymous by choice</div>
+          <div class="chip-float cf3"><i></i>Approved by a person</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>Doubt</span><span>Help</span><span>Collab</span><span>Work</span><span>Resource</span><span>Event</span><span>Feedback</span><span>Idea</span><span>Anonymous</span><span>Rewritten</span><span>Approved</span><span>Voice typing</span>
+        <span>Doubt</span><span>Help</span><span>Collab</span><span>Work</span><span>Resource</span><span>Event</span><span>Feedback</span><span>Idea</span><span>Anonymous</span><span>Rewritten</span><span>Approved</span><span>Voice typing</span>
+      </div>
+    </div>
+
+    <section class="statement" id="how">
+      <div class="wrap">
+        <p id="words">The hardest things to say are often the most important. Talk It Out lets you say them honestly, while AI softens the tone and a real person checks every word before your group sees it.</p>
+      </div>
+    </section>
+
+    <section class="story" id="story">
+      <div class="wrap story-in">
+        <div>
+          <div class="steps">
+            <div class="step">
+              <span class="n">Step 1 · You write</span>
+              <h3>Say it the way<br>you feel it.</h3>
+              <p>Type it or speak it. Tick "Anonymous message" and the group never sees your name.</p>
+            </div>
+            <div class="step">
+              <span class="n">Step 2 · AI rewrites</span>
+              <h3>Keeps the point.<br><span class="cream">Calms the tone.</span></h3>
+              <p>The controller sees your original next to a calmer rewrite, with how much of the meaning was kept.</p>
+            </div>
+            <div class="step">
+              <span class="n">Step 3 · A person approves</span>
+              <h3>Then, and only then,<br>it's shared.</h3>
+              <p>The group sees the rewrite from "Anonymous user". Nothing is ever published unchecked.</p>
+            </div>
+          </div>
+          <div class="progress" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i></div>
+        </div>
+        <div class="phone" id="storyPhone" role="img" aria-label="The app: writing an anonymous message, the controller's review, and the published message">
+          <div class="screen">
+            <img class="shot s1" src="shots/compose.jpg" alt="">
+            <img class="shot s2" src="shots/review.jpg" alt="">
+            <img class="shot s3" src="shots/published.jpg" alt="">
+            <div class="glare"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="center rv">
+          <div class="eyebrow">By the numbers</div>
+          <h2 class="headline" style="margin-top:10px">Small details.<br><span class="silver">Big difference.</span></h2>
+        </div>
+        <div class="bento">
+          <div class="tile w4 rv">
+            <div class="glow" style="background:#F1ECE2;right:-140px;top:-160px"></div>
+            <div class="k">Messages published unchecked</div>
+            <div class="big silver">0</div>
+            <div class="cap">Every message is <strong>rewritten, then approved</strong> by the group's controller. Every single one.</div>
+          </div>
+          <div class="tile rv">
+            <div class="k">Voice typing</div>
+            <div class="big"><span data-count="9">9</span></div>
+            <div class="cap">languages: English, Hindi, Tamil, Telugu, Bengali, Marathi, Kannada, Malayalam and Nepali.</div>
+          </div>
+          <div class="tile w3 rv">
+            <div class="k">A feed with labels</div>
+            <div class="cap" style="margin-top:12px"><strong>AI labels every post</strong> as you write it, so you can jump to what you can help with.</div>
+            <div class="chips" style="margin-top:28px">
+              <span class="chip"><i style="background:#F5C451"></i>Doubt</span>
+              <span class="chip"><i style="background:#FF8A80"></i>Help</span>
+              <span class="chip"><i style="background:#D59BC4"></i>Collab</span>
+              <span class="chip"><i style="background:#8FD3A0"></i>Work</span>
+              <span class="chip"><i style="background:#7FD1D8"></i>Resource</span>
+              <span class="chip"><i style="background:#F4A261"></i>Event</span>
+              <span class="chip"><i style="background:#C3B1E1"></i>Feedback</span>
+              <span class="chip"><i style="background:#F1D9A6"></i>Idea</span>
+            </div>
+          </div>
+          <div class="tile w3 rv">
+            <div class="glow" style="background:#D9B26C;left:-180px;bottom:-220px"></div>
+            <div class="k">Anonymous by choice</div>
+            <div class="big cream" style="font-size:clamp(52px,6vw,110px)">You decide.</div>
+            <div class="cap">Hidden from the group. Visible to the controller. <strong>Accountable, never exposed.</strong></div>
+          </div>
+          <div class="tile w3 rv">
+            <div class="glow" style="background:#F1ECE2;left:-160px;top:-200px"></div>
+            <div class="k">Rephrase with AI</div>
+            <div class="big" style="font-size:clamp(46px,5.4vw,96px)">Same meaning.</div>
+            <div class="cap"><strong>Better words.</strong> A neural network checks that every suggestion keeps what you meant: every number, every "not". You choose the style: clearer, friendlier, shorter, professional.</div>
+          </div>
+          <div class="tile w3 rv">
+            <div class="k">Smarter feed</div>
+            <div class="cap" style="margin-top:12px"><strong>Answers in brief</strong> sums up a busy question in a few lines, without names. <strong>See translation</strong> reads Hindi and Hinglish in English. <strong>Trending</strong> shows what people are talking about this week.</div>
+            <div class="chips" style="margin-top:28px">
+              <span class="chip"><i style="background:#F1D9A6"></i>Answers in brief</span>
+              <span class="chip"><i style="background:#C3B1E1"></i>See translation</span>
+              <span class="chip"><i style="background:#FF8A80"></i>Trending</span>
+              <span class="chip"><i style="background:#8FD3A0"></i>Top helpers</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="gallery" id="gallery">
+      <div class="wrap gallery-head center rv">
+        <div class="eyebrow">Made for students</div>
+        <h2 class="headline" style="margin-top:10px">Ask. Answer.<br><span class="silver">Find your people.</span></h2>
+      </div>
+      <div class="track" id="track">
+        <article class="slide">
+          <h4>A feed with a purpose.</h4>
+          <p>Doubts, help, collabs and work, labelled by AI so the right people find them.</p>
+          <div class="phone"><div class="screen"><img src="shots/feed.jpg" alt="The Talk It Out feed" loading="lazy"><div class="glare"></div></div></div>
+        </article>
+        <article class="slide" style="background:linear-gradient(170deg,#1D1B17,#0C0C0B 70%)">
+          <h4>Find people near you.</h4>
+          <p>Your branch, your college and your city first. Filter by ML, NLP, deep learning or web.</p>
+          <div class="phone"><div class="screen"><img src="shots/people.jpg" alt="Find people in Talk It Out" loading="lazy"><div class="glare"></div></div></div>
+        </article>
+        <article class="slide">
+          <h4>Light by day. Dark by night.</h4>
+          <p>Black and white with warm cream. Switch any time with one tap.</p>
+          <div class="duo">
+            <div class="phone"><div class="screen"><img src="shots/feed-light.jpg" alt="The feed in light mode" loading="lazy"><div class="glare"></div></div></div>
+            <div class="phone"><div class="screen"><img src="shots/feed.jpg" alt="The feed in dark mode" loading="lazy"><div class="glare"></div></div></div>
+          </div>
+        </article>
+        <article class="slide" style="background:linear-gradient(170deg,#1A1917,#0B0B0A 70%)">
+          <h4>Every group, one glance.</h4>
+          <p>See what's waiting for review, who controls what, and your invitations.</p>
+          <div class="phone"><div class="screen"><img src="shots/groups.jpg" alt="Your groups in Talk It Out" loading="lazy"><div class="glare"></div></div></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="safety" id="safety">
+      <div class="halo2" aria-hidden="true"></div>
+      <div class="wrap" style="position:relative">
+        <div class="rv">
+          <div class="eyebrow">Safety</div>
+          <h2 class="display" style="margin-top:10px">Zero tolerance.</h2>
+          <p class="lede" style="max-width:34ch;margin:22px auto 0">Every post, answer and message is checked <strong>before</strong> it's stored. Harm never makes it to the feed.</p>
+          <p class="lede" style="max-width:40ch;margin:14px auto 0;font-size:clamp(15px,1.4vw,19px)">Precise rules catch the obvious. Neural networks read what words <em>mean</em>, in English, Hindi and Hinglish, so typos and clever rewording don't get through.</p>
+        </div>
+        <div class="blocked">
+          <span>Hate speech</span><span>Threats</span><span>Scams</span><span>Spam</span><span>Sexual content</span>
+          <span>Drugs and weapons</span><span>Betting</span><span>Paper leaks</span><span>Fake certificates</span>
+        </div>
+        <div class="ladder">
+          <div class="rung rv"><div class="s">First strike</div><div class="r">24-hour suspension.</div></div>
+          <div class="rung rv"><div class="s">Second strike</div><div class="r">7-day suspension.</div></div>
+          <div class="rung rv"><div class="s">Third strike</div><div class="r" style="color:#FF8A80">Banned. For good.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="premium" id="premium">
+      <div class="wrap">
+        <div class="rv">
+          <div class="eyebrow">Talk It Out Premium</div>
+          <h2 class="display gold" style="margin-top:10px">Premium.</h2>
+          <p class="lede" style="max-width:30ch;margin:22px auto 0">More ways to stand out, and a say in what we build next.</p>
+        </div>
+        <div class="perks rv">
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 15 8.5l7 .9-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.9z"/></svg><b>Verified tick</b><span>Next to your name across the feed.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><b>Profile views</b><span>See who checked you out this month.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3H6l4-3zM12 12v9"/></svg><b>Pinned post</b><span>Your best post, always on top.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/></svg><b>Labs</b><span>Early access, and a vote on new features.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><b>Writing coach</b><span>Your message in four tones.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M9 10h.01M15 10h.01M9 15s1 1.5 3 1.5 3-1.5 3-1.5"/></svg><b>Sticker packs</b><span>Glossy, die-cut, made for answers.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg><b>Daily digest</b><span>One summary of all your groups.</span></div>
+          <div class="perk"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D9B26C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><b>Group Insights</b><span>For the groups you lead.</span></div>
+        </div>
+        <div class="links-row rv"><a class="btn" href="./#/premium">Explore Premium</a></div>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="wrap rv">
+        <h2 class="display silver">Talk it <span class="cream">out.</span></h2>
+        <p class="lede" style="max-width:28ch;margin:22px auto 0">Free for everyone. Unlimited groups, anonymous messages and AI rewrites.</p>
+        <div class="links-row">
+          <a class="btn" href="./#/register">Create your account <span aria-hidden="true">→</span></a>
+          <a class="link" href="./#/login">Sign in <span aria-hidden="true">›</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© Talk It Out</span>
+      <nav aria-label="Legal"><a href="./#/legal/terms">Terms</a><a href="./#/legal/privacy">Privacy</a></nav>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+  <script>
+  (function () {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var words = document.getElementById('words');
+    words.innerHTML = words.textContent.split(' ').map(function (w) { return '<span class="w">' + w + '</span>'; }).join(' ');
+
+    if (!window.gsap || !window.ScrollTrigger || reduce) {
+      document.documentElement.classList.add('static');
+      return;
+    }
+    gsap.registerPlugin(ScrollTrigger);
+
+    var lenis = null;
+    if (window.Lenis) {
+      lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+      lenis.on('scroll', ScrollTrigger.update);
+      gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
+      gsap.ticker.lagSmoothing(0);
+    }
+    document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+      a.addEventListener('click', function (e) {
+        var id = a.getAttribute('href');
+        var target = id.length > 1 && document.querySelector(id);
+        if (!target) return;
+        e.preventDefault();
+        if (lenis) lenis.scrollTo(target, { offset: -60 });
+        else window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' });
+      });
+    });
+
+    // ---- Hero: type de-blurs in, the phones rise and fan out ----
+    gsap.timeline({ defaults: { ease: 'power3.out' } })
+      .to('.hero .eyebrow', { opacity: 1, duration: 1 }, 0.1)
+      .fromTo('.hero h1', { opacity: 0, y: 30, filter: 'blur(14px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 1.4 }, 0.2)
+      .fromTo('.hero .lede', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 1.1 }, 0.5)
+      .fromTo('.hero .links-row', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 1 }, 0.7)
+      .fromTo('.fan .center', { opacity: 0, y: 200 }, { opacity: 1, y: 0, duration: 1.7, ease: 'expo.out' }, 0.5)
+      .fromTo('.fan .left', { opacity: 0, xPercent: 0, rotationY: 0, rotationZ: 0, scale: .8 }, { opacity: .92, xPercent: -62, rotationY: 18, rotationZ: -4, scale: .84, duration: 1.6, ease: 'expo.out' }, 0.85)
+      .fromTo('.fan .right', { opacity: 0, xPercent: 0, rotationY: 0, rotationZ: 0, scale: .8 }, { opacity: .92, xPercent: 62, rotationY: -18, rotationZ: 4, scale: .84, duration: 1.6, ease: 'expo.out' }, 0.85)
+      .fromTo('.chip-float', { opacity: 0, y: 20, scale: .9 }, { opacity: 1, y: 0, scale: 1, stagger: .15, duration: .9, ease: 'back.out(1.8)' }, 1.3);
+
+    // Chips float gently.
+    gsap.utils.toArray('.chip-float').forEach(function (el, i) {
+      gsap.to(el, { y: i % 2 ? 12 : -12, duration: 3 + i, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 2 });
+    });
+
+    // The whole fan tilts in 3D toward the mouse, and a soft light follows it.
+    var fan = document.getElementById('fan');
+    var rx = gsap.quickTo(fan, 'rotationX', { duration: 0.9, ease: 'power3.out' });
+    var ry = gsap.quickTo(fan, 'rotationY', { duration: 0.9, ease: 'power3.out' });
+    var hero = document.getElementById('hero');
+    hero.addEventListener('pointermove', function (e) {
+      var r = hero.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - 0.5;
+      var y = (e.clientY - r.top) / r.height - 0.5;
+      ry(x * 14); rx(-y * 8);
+      hero.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      hero.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+    hero.addEventListener('pointerleave', function () { rx(0); ry(0); });
+
+    // Scrolling: the fan rises toward you and opens slightly wider.
+    gsap.fromTo('#fan', { rotationX: 22, scale: .9 }, { rotationX: 0, scale: 1.04, ease: 'none', immediateRender: false,
+      scrollTrigger: { trigger: '.stage', start: 'top 85%', end: 'bottom 60%', scrub: true } });
+    gsap.set('#fan', { rotationX: 22, scale: .9 });
+    gsap.to('.aurora', { scale: 1.3, opacity: .55, ease: 'none',
+      scrollTrigger: { trigger: '.stage', start: 'top 80%', end: 'bottom top', scrub: true } });
+
+    // ---- Statement: words light up ----
+    gsap.to('#words .w', { color: '#F5F3EE', stagger: 0.1, ease: 'none',
+      scrollTrigger: { trigger: '.statement', start: 'top 70%', end: 'bottom 55%', scrub: true } });
+
+    // ---- Story: pinned, screens change with each step ----
+    var steps = gsap.utils.toArray('.step');
+    var shots = gsap.utils.toArray('.story .shot');
+    var bars = gsap.utils.toArray('.progress b');
+    var mm = gsap.matchMedia();
+    mm.add({ desktop: '(min-width: 901px)', mobile: '(max-width: 900px)' }, function (ctx) {
+      var tl = gsap.timeline({ scrollTrigger: { trigger: '#story', start: 'top top', end: ctx.conditions.desktop ? '+=2400' : '+=1800', pin: true, scrub: 0.6, anticipatePin: 1 } });
+      tl.to(bars[0], { scaleX: 1, duration: 1, ease: 'none' })
+        .to(steps[0], { opacity: 0, y: -30, duration: 0.3 }, '>-0.1')
+        .fromTo(steps[1], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.3 }, '<')
+        .to(shots[0], { opacity: 0, duration: 0.3 }, '<')
+        .fromTo(shots[1], { opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1, duration: 0.3 }, '<')
+        .to('#storyPhone', { rotationY: -12, rotationX: 4, duration: 0.3 }, '<')
+        .to(bars[1], { scaleX: 1, duration: 1, ease: 'none' })
+        .to(steps[1], { opacity: 0, y: -30, duration: 0.3 }, '>-0.1')
+        .fromTo(steps[2], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.3 }, '<')
+        .to(shots[1], { opacity: 0, duration: 0.3 }, '<')
+        .fromTo(shots[2], { opacity: 0, scale: 1.05 }, { opacity: 1, scale: 1, duration: 0.3 }, '<')
+        .to('#storyPhone', { rotationY: 8, rotationX: 0, duration: 0.3 }, '<')
+        .to(bars[2], { scaleX: 1, duration: 1, ease: 'none' })
+        .to('#storyPhone', { rotationY: 0, duration: 0.3 });
+      return function () { tl.kill(); };
+    });
+
+    // ---- Gallery: a sideways ride on desktop, swipe on phones ----
+    var track = document.getElementById('track');
+    mm.add('(min-width: 901px)', function () {
+      var distance = function () { return Math.max(0, track.scrollWidth - window.innerWidth); };
+      var t = gsap.to(track, { x: function () { return -distance(); }, ease: 'none',
+        scrollTrigger: { trigger: '#gallery', start: 'top top', end: function () { return '+=' + distance(); }, pin: true, scrub: 0.8, invalidateOnRefresh: true } });
+      // Each phone tilts as it passes through the centre.
+      gsap.utils.toArray('.slide .phone').forEach(function (p) {
+        gsap.fromTo(p, { rotationY: 22 }, { rotationY: -22, ease: 'none',
+          scrollTrigger: { trigger: p, containerAnimation: t, start: 'left right', end: 'right left', scrub: true } });
+      });
+      return function () { t.kill(); gsap.set(track, { x: 0 }); };
+    });
+    mm.add('(max-width: 900px)', function () {
+      track.style.overflowX = 'auto';
+      track.style.width = '100%';
+      track.style.scrollSnapType = 'x mandatory';
+      track.querySelectorAll('.slide').forEach(function (s) { s.style.scrollSnapAlign = 'center'; });
+      return function () { track.removeAttribute('style'); };
+    });
+
+    // ---- Numbers and reveals ----
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+      var to = +el.getAttribute('data-count'); var o = { v: 0 }; el.textContent = '0';
+      gsap.to(o, { v: to, duration: 1.4, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true },
+        onUpdate: function () { el.textContent = Math.round(o.v); } });
+    });
+    gsap.utils.toArray('.rv').forEach(function (el) {
+      gsap.to(el, { opacity: 1, y: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 90%', once: true } });
+    });
+    gsap.from('.blocked span', { opacity: 0, scale: 0.8, stagger: 0.05, duration: 0.6, ease: 'back.out(2)',
+      scrollTrigger: { trigger: '.blocked', start: 'top 88%', once: true } });
+    // Bento tiles lean toward the pointer.
+    gsap.utils.toArray('.tile, .perk').forEach(function (el) {
+      var tx = gsap.quickTo(el, 'rotationY', { duration: .6, ease: 'power3.out' });
+      var ty = gsap.quickTo(el, 'rotationX', { duration: .6, ease: 'power3.out' });
+      gsap.set(el, { transformPerspective: 900 });
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect();
+        tx(((e.clientX - r.left) / r.width - .5) * 8); ty(-((e.clientY - r.top) / r.height - .5) * 8);
+      });
+      el.addEventListener('pointerleave', function () { tx(0); ty(0); });
+    });
+    window.addEventListener('load', function () { ScrollTrigger.refresh(); });
+  })();
+  </script>
+</body>
+</html>

@@ -1,66 +1,74 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:talk_it_out/core/ui/app_icons.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
+import 'package:talk_it_out/core/ui/brand.dart';
+import 'package:talk_it_out/core/ui/depth.dart';
 
-/// Colors for the Stitch "Monochrome Precision" design system.
-const _black = Color(0xFF09090B);
-const _pureBlack = Color(0xFF000000);
+/// Colors for the Stitch "Monochrome Precision" design system, with the
+/// black, white and light cream palette from [Brand] for interactive and selected elements.
+Color get _black => Brand.ink;
 const _pureWhite = Color(0xFFFFFFFF);
-const _zinc50 = Color(0xFFFAFAFA);
-const _zinc100 = Color(0xFFF4F4F5);
-const _zinc200 = Color(0xFFE4E4E7);
-const _zinc400 = Color(0xFFA1A1AA);
-const _zinc500 = Color(0xFF71717A);
-const _zinc800 = Color(0xFF27272A);
-const _zinc900 = Color(0xFF18181B);
-const _zinc950 = Color(0xFF09090B);
-const _errorLight = Color(0xFFBA1A1A);
+Color get _errorLight => Brand.danger;
 const _errorDark = Color(0xFFFFB4AB);
 
-final ThemeData lightTheme = _buildTheme(Brightness.light);
-final ThemeData darkTheme = _buildTheme(Brightness.dark);
+/// The app theme for the current palette. Call after setting [Brand.dark]:
+/// every colour comes from [Brand], which has real light and dark values
+/// (Run 152).
+ThemeData buildAppTheme({required bool dark}) {
+  Brand.dark = dark;
+  return _buildTheme(dark ? Brightness.dark : Brightness.light);
+}
+
+ThemeData get lightTheme => buildAppTheme(dark: false);
+ThemeData get darkTheme => buildAppTheme(dark: true);
 
 ThemeData _buildTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   const minTap = Size(48, 48);
   final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(8),
+    borderRadius: BorderRadius.circular(12),
   );
 
-  final scaffold = isDark ? _zinc950 : _zinc50;
-  final surface = isDark ? _zinc900 : _pureWhite;
-  final card = isDark ? _zinc900 : _pureWhite;
-  final primary = isDark ? _pureWhite : _pureBlack;
-  final onPrimary = isDark ? _pureBlack : _pureWhite;
+  final scaffold = Brand.canvas;
+  final surface = Brand.card;
+  final card = Brand.card;
+  final primary = Brand.accent;
+  final onPrimary = Brand.onAccent;
 
   final colorScheme = ColorScheme(
     brightness: brightness,
     primary: primary,
     onPrimary: onPrimary,
-    primaryContainer: isDark ? _zinc800 : _zinc900,
-    onPrimaryContainer: isDark ? _zinc100 : _pureWhite,
-    secondary: isDark ? _zinc400 : _zinc500,
-    onSecondary: isDark ? _pureBlack : _pureWhite,
-    secondaryContainer: isDark ? _zinc800 : _zinc100,
-    onSecondaryContainer: isDark ? _zinc200 : _zinc800,
+    primaryContainer: Brand.accentSoft,
+    onPrimaryContainer: Brand.accentInk,
+    secondary: Brand.inkSoft,
+    onSecondary: onPrimary,
+    secondaryContainer: Brand.muted,
+    onSecondaryContainer: Brand.ink,
     tertiary: primary,
     onTertiary: onPrimary,
-    tertiaryContainer: isDark ? _zinc800 : _zinc100,
-    onTertiaryContainer: isDark ? _zinc200 : _zinc800,
+    tertiaryContainer: Brand.muted,
+    onTertiaryContainer: Brand.ink,
     error: isDark ? _errorDark : _errorLight,
     onError: isDark ? const Color(0xFF690005) : _pureWhite,
     surface: surface,
-    onSurface: isDark ? _zinc50 : _black,
-    onSurfaceVariant: isDark ? _zinc400 : _zinc500,
-    outline: isDark ? _zinc500 : _zinc500,
-    outlineVariant: isDark ? _zinc800 : _zinc200,
-    surfaceContainerLowest: isDark ? _zinc950 : _pureWhite,
-    surfaceContainerLow: isDark ? _zinc900 : _zinc50,
+    onSurface: Brand.ink,
+    onSurfaceVariant: Brand.inkSoft,
+    outline: Brand.inkSoft,
+    outlineVariant: Brand.border,
+    surfaceContainerLowest: Brand.canvas,
+    surfaceContainerLow: Brand.soft,
     surfaceContainer: card,
-    surfaceContainerHigh: isDark ? _zinc800 : const Color(0xFFECECEE),
-    surfaceContainerHighest: isDark ? _zinc800 : _zinc200,
+    surfaceContainerHigh: Brand.muted,
+    surfaceContainerHighest: Brand.border,
   );
 
   return ThemeData(
     useMaterial3: true,
+    // Inter, bundled (pubspec.yaml); falls back to the platform font.
+    fontFamily: 'Inter',
     brightness: brightness,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: scaffold,
@@ -70,24 +78,39 @@ ThemeData _buildTheme(Brightness brightness) {
       elevation: 0,
       color: card,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: colorScheme.outlineVariant),
       ),
       margin: EdgeInsets.zero,
     ),
+    // Inner screens: the clean editorial bar from the Stitch export
+    // (Run 132): white, a hairline below, a bold dark title, and a round
+    // grey back button.
     appBarTheme: AppBarTheme(
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: surface,
-      foregroundColor: colorScheme.onSurface,
+      backgroundColor: Brand.card,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: Brand.ink,
+      iconTheme: IconThemeData(color: Brand.ink),
+      actionsIconTheme: IconThemeData(color: Brand.ink),
       centerTitle: false,
+      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      shape: Border(bottom: BorderSide(color: Brand.border)),
       titleTextStyle: TextStyle(
-        fontSize: 18,
+        fontFamily: 'Inter',
+        fontSize: 20,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-        color: colorScheme.onSurface,
+        letterSpacing: -0.4,
+        color: Brand.ink,
       ),
     ),
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (context) => const BackDisc(),
+      closeButtonIconBuilder: (context) =>
+          const BackDisc(icon: PhosphorIconsRegular.x),
+    ),
+
     navigationBarTheme: NavigationBarThemeData(
       elevation: 0,
       height: 68,
@@ -98,18 +121,14 @@ ThemeData _buildTheme(Brightness brightness) {
         return TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          color: selected
-              ? colorScheme.onSurface
-              : colorScheme.onSurfaceVariant,
+          color: selected ? primary : colorScheme.onSurfaceVariant,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
           size: 24,
-          color: selected
-              ? colorScheme.onSurface
-              : colorScheme.onSurfaceVariant,
+          color: selected ? primary : colorScheme.onSurfaceVariant,
         );
       }),
     ),
@@ -188,6 +207,85 @@ ThemeData _buildTheme(Brightness brightness) {
     checkboxTheme: CheckboxThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       side: BorderSide(color: colorScheme.outline, width: 1.5),
+    ),
+    // Every route fades and rises slightly into place (Run 117).
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        // Run 152: pages arrive with a small 3D lift. iOS keeps its native
+        // slide so swipe-back still works.
+        TargetPlatform.android: DepthPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: DepthPageTransitionsBuilder(),
+        TargetPlatform.windows: DepthPageTransitionsBuilder(),
+        TargetPlatform.linux: DepthPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: DepthPageTransitionsBuilder(),
+      },
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: Brand.accent,
+      contentTextStyle: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+        color: Brand.onAccent,
+      ),
+      actionTextColor: Brand.onAccent,
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: colorScheme.outlineVariant,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        color: colorScheme.onSurface,
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: _black,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      // Text in the page colour: white on black (light), dark on cream (dark).
+      textStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: Brand.canvas,
+      ),
+      waitDuration: const Duration(milliseconds: 400),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: colorScheme.surfaceContainerLow,
+      selectedColor: primary,
+      side: BorderSide(color: colorScheme.outlineVariant),
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(fontSize: 13, color: colorScheme.onSurface),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: primary,
+      linearTrackColor: colorScheme.outlineVariant,
     ),
   );
 }

@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/core/ui/appearance.dart';
+import 'package:talk_it_out/core/ui/brand.dart';
+import 'package:talk_it_out/core/ui/app_icons.dart';
 
 class SafeImage extends StatelessWidget {
   const SafeImage({
@@ -9,7 +12,7 @@ class SafeImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.width,
     this.height,
-    this.fallbackIcon = Icons.image_outlined,
+    this.fallbackIcon = PhosphorIconsRegular.image,
     this.fallbackColor,
     super.key,
   });
@@ -22,7 +25,9 @@ class SafeImage extends StatelessWidget {
   final Color? fallbackColor;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TrueColors(child: _image());
+
+  Widget _image() {
     final url = imageUrl?.trim();
     if (url == null || url.isEmpty) {
       return _buildFallback();
@@ -64,14 +69,36 @@ class SafeImage extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: fallbackColor ?? const Color(0xFFE4E4E7),
+      color: fallbackColor ?? Brand.border,
       child: Center(
         child: Icon(
           fallbackIcon,
           size: (width != null && width! < 40) ? 18 : 28,
-          color: const Color(0xFF71717A),
+          color: Brand.inkSoft,
         ),
       ),
     );
   }
+}
+
+/// An image provider for a data URL or an http(s) URL, or null when the
+/// URL is empty or unreadable. Used for round avatars painted as a
+/// `DecorationImage` with `BoxFit.cover`, so the photo always fills the
+/// whole circle (Run 148: no white strips at the sides).
+ImageProvider? safeImageProvider(String? imageUrl) {
+  final url = imageUrl?.trim();
+  if (url == null || url.isEmpty) return null;
+  if (url.startsWith('data:')) {
+    final comma = url.indexOf(',');
+    if (comma == -1) return null;
+    try {
+      return MemoryImage(base64Decode(url.substring(comma + 1)));
+    } on FormatException {
+      return null;
+    }
+  }
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return NetworkImage(url);
+  }
+  return null;
 }

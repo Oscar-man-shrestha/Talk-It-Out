@@ -1,0 +1,40 @@
+name: pipeline-ci
+
+on:
+  push:
+    paths:
+      - "pipeline/**"
+      - ".github/workflows/pipeline-ci.yml"
+  pull_request:
+    paths:
+      - "pipeline/**"
+      - ".github/workflows/pipeline-ci.yml"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: pipeline
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # README: Python 3.10+. The worker is stdlib only; the assist
+        # server's tests need requirements-dev.txt (Run 161).
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pipeline/requirements-dev.txt
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Syntax check
+        run: python -m compileall -q talkitout_pipeline scripts
+      - name: Unit tests (deterministic, no model or network)
+        run: python -m pytest -q tests

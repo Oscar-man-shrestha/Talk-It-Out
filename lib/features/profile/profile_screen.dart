@@ -1,22 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/features/feed/muted_words.dart';
+import 'package:talk_it_out/core/ui/appearance.dart';
+import 'package:talk_it_out/features/onboarding/quick_tour.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
+import 'package:talk_it_out/core/ui/large_title_header.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:talk_it_out/core/models/enums.dart';
+import 'package:talk_it_out/core/models/group.dart';
+import 'package:talk_it_out/core/errors/repository_exception.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
 import 'package:talk_it_out/core/ui/screen_async.dart';
 import 'package:talk_it_out/core/utils/image_picker_helper.dart';
 import 'package:talk_it_out/core/widgets/async_body.dart';
 import 'package:talk_it_out/core/widgets/safe_image.dart';
 import 'package:talk_it_out/features/auth/session_controller.dart';
+import 'package:talk_it_out/features/feed/data/post.dart';
+import 'package:talk_it_out/features/feed/feed_providers.dart';
+import 'package:talk_it_out/features/feed/saved_posts.dart';
+import 'package:talk_it_out/features/groups/group_providers.dart';
 import 'package:talk_it_out/features/profile/profile_state.dart';
+import 'package:talk_it_out/core/ui/brand.dart';
+import 'package:go_router/go_router.dart';
+import 'package:talk_it_out/features/discovery/discovery_providers.dart';
+import 'package:talk_it_out/features/discovery/handle_editor.dart';
+import 'package:talk_it_out/features/discovery/data/discovery_models.dart';
+import 'package:talk_it_out/core/share/share_links.dart';
+import 'package:talk_it_out/features/discovery/interest_icons.dart';
+import 'package:talk_it_out/core/ui/app_icons.dart';
+import 'package:talk_it_out/features/profile/resume_import.dart';
+import 'package:talk_it_out/core/ui/image_crop_dialog.dart';
+import 'package:talk_it_out/core/ui/premium_badge.dart';
+import 'package:talk_it_out/features/premium/premium_providers.dart';
+import 'package:talk_it_out/features/premium/premium_profile_card.dart';
+import 'package:talk_it_out/core/ui/page_padding.dart';
+import 'package:talk_it_out/core/ui/surfaces.dart';
+
+part 'settings_screen.dart';
 
 // Stitch Monochrome Precision tokens
-const _kPrimary = Color(0xFF09090B);
-const _kSurface = Color(0xFFFFFFFF);
-const _kSurfaceMuted = Color(0xFFF4F4F5);
-const _kSurfaceSubtle = Color(0xFFFAFAFA);
-const _kBorderSubtle = Color(0xFFE4E4E7);
-const _kTextPrimary = Color(0xFF09090B);
-const _kTextSecondary = Color(0xFF71717A);
-const _kTextTertiary = Color(0xFFA1A1AA);
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kSurfaceSubtle => Brand.canvas;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -26,41 +56,11 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  static const _salts = [
-    '#7b99c8f2...9f2a',
-    '#3e41b99a...6d8c',
-    '#91a0c842...4aa1',
-    '#19fec390...7e0b',
-  ];
-
   static const _tones = [
     'Professional & Diplomatic',
     'Direct & Concise',
     'Socratic & Inquisitive',
     'Empathetic & Supportive',
-  ];
-
-  static const _presetAvatars = [
-    (
-      'Maya Lin',
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
-    ),
-    (
-      'Julian V.',
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80',
-    ),
-    (
-      'Priya S.',
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&q=80',
-    ),
-    (
-      'Elena V.',
-      'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=256&q=80',
-    ),
-    (
-      'Alex M.',
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=256&q=80',
-    ),
   ];
 
   static const _presetCovers = [
@@ -85,6 +85,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
     ),
   ];
+
+  static String _initialsOf(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    if (parts.isEmpty) return '?';
+    return parts.take(2).map((p) => p[0].toUpperCase()).join();
+  }
+
+  Future<void> _copyLink(String url) async {
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(AppStrings.linkCopied),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   void _openEditProfileModal() {
     final profile = ref.read(userProfileProvider);
@@ -123,7 +140,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               Icons.badge_outlined,
@@ -142,8 +159,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ],
                         ),
                         IconButton(
-                          icon: const Icon(
-                            Icons.close,
+                          icon: Icon(
+                            PhosphorIconsRegular.x,
                             size: 20,
                             color: _kTextSecondary,
                           ),
@@ -157,7 +174,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Profile Picture / Avatar',
                           style: TextStyle(
                             fontSize: 12,
@@ -167,7 +184,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         TextButton.icon(
                           onPressed: () async {
-                            final dataUrl = await pickImageFile();
+                            final picked = await pickImageFile();
+                            if (picked == null || !context.mounted) return;
+                            final dataUrl = await cropImageDataUrl(
+                              context,
+                              picked,
+                              round: true,
+                            );
                             if (dataUrl != null) {
                               setModalState(() {
                                 selectedAvatar = dataUrl;
@@ -205,7 +228,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Custom photo selected and ready to apply.',
                               style: TextStyle(
@@ -231,35 +254,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 avatarCtrl.clear();
                               });
                             },
-                            child: const Text(
-                              'AM',
+                            child: Text(
+                              _initialsOf(nameCtrl.text),
                               style: TextStyle(
-                                color: Colors.white,
+                                color: Brand.onAccent,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                               ),
                             ),
                           ),
-                          for (final preset in _presetAvatars) ...[
-                            const SizedBox(width: 8),
-                            _PresetAvatarOption(
-                              label: preset.$1,
-                              isSelected: selectedAvatar == preset.$2,
-                              onTap: () {
-                                setModalState(() {
-                                  selectedAvatar = preset.$2;
-                                  avatarCtrl.text = preset.$2;
-                                });
-                              },
-                              child: ClipOval(
-                                child: SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: SafeImage(imageUrl: preset.$2),
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -268,8 +271,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _EditProfileTextField(
                       label: 'Full Name',
                       controller: nameCtrl,
-                      hint: 'Priya Sharma',
-                      icon: Icons.person_outline,
+                      hint: 'Your full name',
+                      icon: PhosphorIconsRegular.user,
                     ),
                     const SizedBox(height: 12),
 
@@ -277,7 +280,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _EditProfileTextField(
                       label: 'Professional Headline',
                       controller: headlineCtrl,
-                      hint: 'Staff Privacy Architect • Zero-Knowledge Systems',
+                      hint: 'e.g. Product designer',
                       icon: Icons.subtitles_outlined,
                       maxLines: 2,
                     ),
@@ -288,7 +291,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       label: 'Location',
                       controller: locationCtrl,
                       hint: 'San Francisco Bay Area • Remote',
-                      icon: Icons.location_on_outlined,
+                      icon: PhosphorIconsRegular.mapPin,
                     ),
                     const SizedBox(height: 12),
 
@@ -307,14 +310,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       label: 'LinkedIn Profile URL',
                       controller: linkedinCtrl,
                       hint: 'linkedin.com/in/username',
-                      icon: Icons.public,
+                      icon: PhosphorIconsRegular.globe,
                     ),
                     const SizedBox(height: 12),
                     _EditProfileTextField(
                       label: 'GitHub URL',
                       controller: githubCtrl,
                       hint: 'github.com/username',
-                      icon: Icons.code,
+                      icon: PhosphorIconsRegular.code,
                     ),
                     const SizedBox(height: 12),
                     _EditProfileTextField(
@@ -332,7 +335,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: _kPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: Brand.onAccent,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -342,7 +345,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               .read(userProfileProvider.notifier)
                               .updateProfile(
                                 name: nameCtrl.text.trim().isEmpty
-                                    ? 'Priya Sharma'
+                                    ? profile.name
                                     : nameCtrl.text.trim(),
                                 headline: headlineCtrl.text.trim(),
                                 bio: bioCtrl.text.trim(),
@@ -413,9 +416,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.image, size: 20, color: _kTextPrimary),
+                            Icon(
+                              PhosphorIconsRegular.image,
+                              size: 20,
+                              color: _kTextPrimary,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'Customize Cover Photo / Banner',
@@ -428,7 +435,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ],
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close, size: 20),
+                          icon: const Icon(PhosphorIconsRegular.x, size: 20),
                           onPressed: () => Navigator.of(ctx).pop(),
                         ),
                       ],
@@ -440,7 +447,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () async {
-                          final dataUrl = await pickImageFile();
+                          final picked = await pickImageFile();
+                          if (picked == null || !context.mounted) return;
+                          final dataUrl = await cropImageDataUrl(
+                            context,
+                            picked,
+                            aspect: 3,
+                            outputWidth: 1200,
+                          );
                           if (dataUrl != null) {
                             setModalState(() {
                               currentCoverUrl = dataUrl;
@@ -448,16 +462,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             });
                           }
                         },
-                        icon: const Icon(Icons.upload_file_outlined, size: 18),
+                        icon: const Icon(
+                          PhosphorIconsRegular.uploadSimple,
+                          size: 18,
+                        ),
                         label: const Text(
                           'Upload Cover File from Computer / Phone',
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _kTextPrimary,
-                          side: const BorderSide(
-                            color: _kBorderSubtle,
-                            width: 1.5,
-                          ),
+                          side: BorderSide(color: _kBorderSubtle, width: 1.5),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -468,7 +482,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                     // Live Preview Box
                     if (currentCoverUrl != null) ...[
-                      const Text(
+                      Text(
                         'Live Preview',
                         style: TextStyle(
                           fontSize: 12,
@@ -489,7 +503,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
 
                     // Presets Gallery
-                    const Text(
+                    Text(
                       'Or Select from Curated Wallpapers',
                       style: TextStyle(
                         fontSize: 12,
@@ -539,8 +553,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       alignment: Alignment.bottomLeft,
                                       child: Text(
                                         preset.$1,
-                                        style: const TextStyle(
-                                          color: Colors.white,
+                                        style: TextStyle(
+                                          color: Brand.onAccent,
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -557,7 +571,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const SizedBox(height: 16),
 
                     // Algorithmic Styles Option
-                    const Text(
+                    Text(
                       'Algorithmic Generative Styles',
                       style: TextStyle(
                         fontSize: 12,
@@ -599,7 +613,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 },
                                 child: Text(
                                   style.$2,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: _kTextPrimary,
                                     fontWeight: FontWeight.w600,
@@ -620,7 +634,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: _kPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: Brand.onAccent,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -687,14 +701,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   Text(
                     exp == null ? 'Add Experience' : 'Edit Experience',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: _kTextPrimary,
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, size: 20),
+                    icon: const Icon(PhosphorIconsRegular.x, size: 20),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
                 ],
@@ -704,7 +718,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 label: 'Title / Role',
                 controller: roleCtrl,
                 hint: 'e.g. Senior Privacy Engineer',
-                icon: Icons.work_outline,
+                icon: PhosphorIconsRegular.briefcase,
               ),
               const SizedBox(height: 12),
               _EditProfileTextField(
@@ -718,14 +732,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 label: 'Dates / Duration',
                 controller: durationCtrl,
                 hint: 'e.g. 2024 - Present • 2 yrs',
-                icon: Icons.calendar_today_outlined,
+                icon: PhosphorIconsRegular.calendarBlank,
               ),
               const SizedBox(height: 12),
               _EditProfileTextField(
                 label: 'Location',
                 controller: locationCtrl,
                 hint: 'e.g. San Francisco, CA • Remote',
-                icon: Icons.location_on_outlined,
+                icon: PhosphorIconsRegular.mapPin,
               ),
               const SizedBox(height: 12),
               _EditProfileTextField(
@@ -742,7 +756,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: _kPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Brand.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -831,14 +845,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   Text(
                     edu == null ? 'Add Education' : 'Edit Education',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: _kTextPrimary,
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, size: 20),
+                    icon: const Icon(PhosphorIconsRegular.x, size: 20),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
                 ],
@@ -848,27 +862,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 label: 'School / University',
                 controller: schoolCtrl,
                 hint: 'e.g. Stanford University',
-                icon: Icons.school_outlined,
+                icon: PhosphorIconsRegular.graduationCap,
               ),
               const SizedBox(height: 12),
               _EditProfileTextField(
                 label: 'Degree & Field',
                 controller: degreeCtrl,
                 hint: 'e.g. M.S. in Computer Science',
-                icon: Icons.workspace_premium_outlined,
+                icon: PhosphorIconsRegular.crown,
               ),
               const SizedBox(height: 12),
               _EditProfileTextField(
                 label: 'Dates / Duration',
                 controller: durationCtrl,
                 hint: 'e.g. 2019 - 2021',
-                icon: Icons.calendar_today_outlined,
+                icon: PhosphorIconsRegular.calendarBlank,
               ),
               const SizedBox(height: 12),
               _EditProfileTextField(
                 label: 'Details & Focus',
                 controller: detailsCtrl,
-                hint: 'Specialization in Applied Cryptography & Distributed Systems',
+                hint: 'e.g. Focus on machine learning',
                 icon: Icons.menu_book_outlined,
                 maxLines: 2,
               ),
@@ -879,7 +893,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: _kPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Brand.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -945,7 +959,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           controller: skillCtrl,
           autofocus: true,
           decoration: const InputDecoration(
-            hintText: 'e.g. Zero-Knowledge Proofs, Flutter, Rust',
+            hintText: 'e.g. Flutter, Research, Design',
           ),
         ),
         actions: [
@@ -974,6 +988,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final session = ref.watch(sessionProvider);
     final user = session.value;
     final profile = ref.watch(userProfileProvider);
+    final groups = ref.watch(groupsProvider).value ?? const <Group>[];
+    final moderated = groups
+        .where((group) => group.myRole == GroupRole.controller)
+        .length;
+    final myPosts = (ref.watch(feedProvider).value ?? const <Post>[])
+        .where((post) => post.author.id == user?.id)
+        .length;
+    ref.listen<String?>(profileSyncErrorProvider, (_, message) {
+      if (message == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+      ref.read(profileSyncErrorProvider.notifier).clear();
+    });
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isDesktop = screenWidth >= 900;
     final isMobile = screenWidth < 600;
@@ -981,114 +1009,43 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: _kSurface,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(56),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: _kSurface,
-            border: Border(bottom: BorderSide(color: _kBorderSubtle)),
+      appBar: LargeTitleHeader(
+        title: AppStrings.navProfile,
+        subtitle: 'Talk It Out',
+        maxContent: 1280,
+        actions: [
+          HeaderIconButton(
+            icon: PhosphorIconsRegular.shareNetwork,
+            tooltip: 'Copy profile summary',
+            onPressed: () async {
+              final summary = [
+                profile.name,
+                if (profile.headline.isNotEmpty) profile.headline,
+                if (profile.location.isNotEmpty) profile.location,
+                'on Talk It Out',
+              ].join(' · ');
+              await Clipboard.setData(ClipboardData(text: summary));
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Profile summary copied.'),
+                  duration: Duration(seconds: 1),
+                ),
+              );
+            },
           ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? hPad : (isMobile ? 12.0 : 16.0),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: _kPrimary,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Icon(
-                      Icons.chat_bubble,
-                      size: 15,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            'TALK IT OUT',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: _kTextPrimary,
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Text('•', style: TextStyle(color: _kTextTertiary)),
-                          SizedBox(width: 4),
-                          Text(
-                            'PROFILE',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _kTextSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.share_outlined, size: 18),
-                    tooltip: 'Share Public Profile',
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Public Profile Link copied!'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    tooltip: 'Edit Profile Details',
-                    onPressed: _openEditProfileModal,
-                  ),
-                  Material(
-                    color: Colors.black,
-                    shape: const CircleBorder(),
-                    child: SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: ClipOval(
-                        child: profile.avatarUrl != null
-                            ? Image.network(
-                                profile.avatarUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
-                                      Icons.person,
-                                      size: 18,
-                                      color: Colors.white,
-                                    ),
-                              )
-                            : const Icon(
-                                Icons.person,
-                                size: 18,
-                                color: Colors.white,
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          HeaderIconButton(
+            icon: PhosphorIconsRegular.pencilSimple,
+            tooltip: 'Edit Profile Details',
+            onPressed: _openEditProfileModal,
           ),
-        ),
+          HeaderIconButton(
+            key: const ValueKey('profile-settings'),
+            icon: PhosphorIconsRegular.gear,
+            tooltip: 'Settings',
+            onPressed: () => context.push('/settings'),
+          ),
+        ],
       ),
       body: AsyncBody(
         status: asyncStatus(session, isEmpty: user == null),
@@ -1097,8 +1054,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         empty: const Center(child: Text(AppStrings.profileTitle)),
         child: user == null
             ? const SizedBox.shrink()
-            : ListView(
-                padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 48),
+            : _ProfileLayout(
+                // Run 153: one column on phones and tablets; on laptops the
+                // identity card spans the top and the sections flow into
+                // two columns, so the page uses the screen.
+                narrowPad: hPad,
                 children: [
                   // 1. LinkedIn-Style Profile Identity Card with Customizable Cover
                   Container(
@@ -1128,7 +1088,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   ? const Color(0xFF18181B)
                                   : (profile.coverStyle == 2
                                         ? const Color(0xFF27272A)
-                                        : const Color(0xFFF4F4F5)),
+                                        : Brand.muted),
                               child: profile.coverImageUrl != null
                                   ? SafeImage(
                                       imageUrl: profile.coverImageUrl,
@@ -1148,7 +1108,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 children: [
                                   InkWell(
                                     onTap: () async {
-                                      final dataUrl = await pickImageFile();
+                                      final picked = await pickImageFile();
+                                      if (picked == null || !context.mounted) {
+                                        return;
+                                      }
+                                      final dataUrl = await cropImageDataUrl(
+                                        context,
+                                        picked,
+                                        aspect: 3,
+                                        outputWidth: 1200,
+                                      );
                                       if (dataUrl != null) {
                                         ref
                                             .read(userProfileProvider.notifier)
@@ -1168,11 +1137,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           color: _kBorderSubtle,
                                         ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
-                                            Icons.upload_file_outlined,
+                                            PhosphorIconsRegular.uploadSimple,
                                             size: 13,
                                             color: _kTextPrimary,
                                           ),
@@ -1205,7 +1174,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           color: _kBorderSubtle,
                                         ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
@@ -1255,9 +1224,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           decoration: BoxDecoration(
                                             color: _kPrimary,
                                             shape: BoxShape.circle,
+                                            image: _avatarImage(
+                                              context,
+                                              profile.avatarUrl,
+                                            ),
+                                            // A hairline instead of a thick
+                                            // white ring: a pure circle.
                                             border: Border.all(
-                                              color: Colors.white,
-                                              width: 3,
+                                              color: const Color(0x14000000),
                                             ),
                                             boxShadow: const [
                                               BoxShadow(
@@ -1269,20 +1243,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           ),
                                           alignment: Alignment.center,
                                           clipBehavior: Clip.antiAlias,
-                                          child: profile.avatarUrl != null
-                                              ? SafeImage(
-                                                  imageUrl: profile.avatarUrl,
-                                                  width: 80,
-                                                  height: 80,
-                                                  fit: BoxFit.cover,
-                                                  fallbackColor: _kPrimary,
-                                                )
+                                          child:
+                                              safeImageProvider(
+                                                    profile.avatarUrl,
+                                                  ) !=
+                                                  null
+                                              ? null
                                               : Text(
                                                   _userInitials(profile.name),
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 24,
                                                     fontWeight: FontWeight.w700,
-                                                    color: Colors.white,
+                                                    color: Brand.onAccent,
                                                   ),
                                                 ),
                                         ),
@@ -1307,7 +1279,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                                   ),
                                                 ],
                                               ),
-                                              child: const Icon(
+                                              child: Icon(
                                                 Icons.camera_alt,
                                                 size: 14,
                                                 color: _kTextPrimary,
@@ -1324,9 +1296,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     child: OutlinedButton.icon(
                                       onPressed: _openEditProfileModal,
                                       style: OutlinedButton.styleFrom(
-                                        side: const BorderSide(
-                                          color: _kBorderSubtle,
-                                        ),
+                                        side: BorderSide(color: _kBorderSubtle),
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12,
                                           vertical: 6,
@@ -1338,12 +1308,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         ),
                                         minimumSize: const Size(0, 32),
                                       ),
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
+                                      icon: Icon(
+                                        PhosphorIconsRegular.pencilSimple,
                                         size: 13,
                                         color: _kTextPrimary,
                                       ),
-                                      label: const Text(
+                                      label: Text(
                                         'Edit Profile',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -1362,7 +1332,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   Flexible(
                                     child: Text(
                                       profile.name,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -0.4,
@@ -1370,13 +1340,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  const Icon(
-                                    Icons.verified,
-                                    size: 17,
-                                    color: _kPrimary,
-                                  ),
-                                  const SizedBox(width: 6),
+                                  if (ref.watch(isPremiumProvider)) ...[
+                                    const SizedBox(width: 5),
+                                    const PremiumBadge(
+                                      key: ValueKey('profile-tick'),
+                                      size: 19,
+                                    ),
+                                  ],
+                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 6,
@@ -1386,11 +1357,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       color: _kSurfaceMuted,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: const Text(
-                                      'ZK-SHIELDED',
+                                    child: Text(
+                                      'MEMBER',
                                       style: TextStyle(
                                         fontSize: 9,
-                                        fontFamily: 'monospace',
                                         fontWeight: FontWeight.w700,
                                         color: _kTextSecondary,
                                       ),
@@ -1400,12 +1370,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                               const SizedBox(height: 3),
 
-                              // Email
+                              // @handle (public) and email (private)
+                              _HandleLine(
+                                handle: ref.watch(handleProvider).value?.handle,
+                                onEdit: () => showHandleEditor(context),
+                              ),
+                              const SizedBox(height: 2),
                               Row(
                                 children: [
                                   Text(
-                                    '(she/her) • ${user.email ?? 'priya@example.com'}',
-                                    style: const TextStyle(
+                                    profile.email ?? user.email ?? '',
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: _kTextSecondary,
                                     ),
@@ -1415,41 +1390,54 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               const SizedBox(height: 8),
 
                               // Professional Headline
-                              Text(
-                                profile.headline,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.35,
-                                  color: _kTextPrimary,
+                              if (profile.headline.trim().isNotEmpty) ...[
+                                Text(
+                                  profile.headline,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.35,
+                                    color: _kTextPrimary,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
+                                const SizedBox(height: 6),
+                              ],
 
                               // Location & Network stats
                               Row(
                                 children: [
-                                  const Icon(
-                                    Icons.location_on_outlined,
-                                    size: 14,
-                                    color: _kTextTertiary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    profile.location,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: _kTextSecondary,
+                                  if (profile.location.isNotEmpty) ...[
+                                    Icon(
+                                      PhosphorIconsRegular.mapPin,
+                                      size: 14,
+                                      color: _kTextTertiary,
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    '•',
-                                    style: TextStyle(color: _kTextTertiary),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    '1,420+ peer connections',
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      profile.location,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: _kTextSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '•',
+                                      style: TextStyle(color: _kTextTertiary),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ] else ...[
+                                    Icon(
+                                      PhosphorIconsRegular.usersThree,
+                                      size: 14,
+                                      color: _kTextTertiary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Text(
+                                    groups.length == 1
+                                        ? '1 group'
+                                        : '${groups.length} groups',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -1464,26 +1452,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               Wrap(
                                 spacing: 8,
                                 runSpacing: 6,
+                                // Only links that are set; tapping copies one.
                                 children: [
-                                  _SocialBadge(
-                                    icon: Icons.public,
-                                    label: profile.linkedinUrl.isNotEmpty
-                                        ? profile.linkedinUrl
-                                        : 'LinkedIn',
-                                    onTap: _openEditProfileModal,
-                                  ),
-                                  _SocialBadge(
-                                    icon: Icons.code,
-                                    label: profile.githubUrl.isNotEmpty
-                                        ? profile.githubUrl
-                                        : 'GitHub',
-                                    onTap: _openEditProfileModal,
-                                  ),
-                                  _SocialBadge(
-                                    icon: Icons.language,
-                                    label: 'Portfolio',
-                                    onTap: _openEditProfileModal,
-                                  ),
+                                  for (final (icon, name, url) in [
+                                    (
+                                      PhosphorIconsRegular.globe,
+                                      'LinkedIn',
+                                      profile.linkedinUrl,
+                                    ),
+                                    (
+                                      PhosphorIconsRegular.code,
+                                      'GitHub',
+                                      profile.githubUrl,
+                                    ),
+                                    (
+                                      Icons.language,
+                                      'Portfolio',
+                                      profile.websiteUrl,
+                                    ),
+                                  ])
+                                    if (url.trim().isNotEmpty)
+                                      _SocialBadge(
+                                        icon: icon,
+                                        label: name,
+                                        onTap: () => _copyLink(url.trim()),
+                                      ),
+                                  if (profile.linkedinUrl.trim().isEmpty &&
+                                      profile.githubUrl.trim().isEmpty &&
+                                      profile.websiteUrl.trim().isEmpty)
+                                    _SocialBadge(
+                                      icon: Icons.add_link,
+                                      label: 'Add links',
+                                      onTap: _openEditProfileModal,
+                                    ),
                                 ],
                               ),
                             ],
@@ -1492,6 +1493,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  // Settings live on their own screen (Run 126); the
+                  // profile shows who you are.
+                  _OpenSettingsTile(onTap: () => context.push('/settings')),
+                  const SizedBox(height: 12),
+                  const ResumeImportTile(),
                   const SizedBox(height: 12),
 
                   // 2. LinkedIn-Style "About" Section with Dynamic Skills
@@ -1509,7 +1516,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'About',
                               style: TextStyle(
                                 fontSize: 15,
@@ -1518,8 +1525,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(
-                                Icons.edit_outlined,
+                              icon: Icon(
+                                PhosphorIconsRegular.pencilSimple,
                                 size: 16,
                                 color: _kTextSecondary,
                               ),
@@ -1530,35 +1537,78 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          profile.bio,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            height: 1.5,
-                            color: _kTextSecondary,
+                        if (profile.bio.trim().isEmpty)
+                          InkWell(
+                            key: const ValueKey('about-empty'),
+                            onTap: _openEditProfileModal,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Brand.accentSoft,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Brand.accentBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    PhosphorIconsRegular.notePencil,
+                                    size: 18,
+                                    color: Brand.accentInk,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      AppStrings.aboutEmpty,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        height: 1.4,
+                                        color: Brand.accentInk,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Text(
+                            profile.bio,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.5,
+                              color: _kTextSecondary,
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 14),
 
                         // Skills & Endorsements with Add/Remove
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Top Skills & Competencies',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: _kTextPrimary,
+                            Expanded(
+                              child: Text(
+                                'Top Skills & Competencies',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _kTextPrimary,
+                                ),
                               ),
                             ),
                             InkWell(
                               onTap: _openAddSkillDialog,
-                              child: const Padding(
+                              child: Padding(
                                 padding: EdgeInsets.all(4),
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.add, size: 14, color: _kPrimary),
+                                    Icon(
+                                      PhosphorIconsRegular.plus,
+                                      size: 14,
+                                      color: _kPrimary,
+                                    ),
                                     SizedBox(width: 2),
                                     Text(
                                       'Add Skill',
@@ -1610,7 +1660,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Experience',
                               style: TextStyle(
                                 fontSize: 15,
@@ -1624,19 +1674,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
-                                side: const BorderSide(color: _kBorderSubtle),
+                                side: BorderSide(color: _kBorderSubtle),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 minimumSize: const Size(0, 30),
                               ),
                               onPressed: () => _openExperienceDialog(),
-                              icon: const Icon(
-                                Icons.add,
+                              icon: Icon(
+                                PhosphorIconsRegular.plus,
                                 size: 14,
                                 color: _kTextPrimary,
                               ),
-                              label: const Text(
+                              label: Text(
                                 'Add Experience',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1649,7 +1699,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (profile.experiences.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No experiences added yet. Tap "+ Add Experience" above.',
@@ -1664,8 +1714,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           i < profile.experiences.length;
                           i++
                         ) ...[
-                          if (i > 0)
-                            const Divider(height: 24, color: _kBorderSubtle),
+                          if (i > 0) Divider(height: 24, color: _kBorderSubtle),
                           _ExperienceItem(
                             experience: profile.experiences[i],
                             onEdit: () =>
@@ -1703,7 +1752,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Education',
                               style: TextStyle(
                                 fontSize: 15,
@@ -1717,19 +1766,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
-                                side: const BorderSide(color: _kBorderSubtle),
+                                side: BorderSide(color: _kBorderSubtle),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 minimumSize: const Size(0, 30),
                               ),
                               onPressed: () => _openEducationDialog(),
-                              icon: const Icon(
-                                Icons.add,
+                              icon: Icon(
+                                PhosphorIconsRegular.plus,
                                 size: 14,
                                 color: _kTextPrimary,
                               ),
-                              label: const Text(
+                              label: Text(
                                 'Add Education',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1742,7 +1791,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (profile.educations.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No education history added yet. Tap "+ Add Education" above.',
@@ -1753,8 +1802,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                           ),
                         for (int i = 0; i < profile.educations.length; i++) ...[
-                          if (i > 0)
-                            const Divider(height: 24, color: _kBorderSubtle),
+                          if (i > 0) Divider(height: 24, color: _kBorderSubtle),
                           _EducationItem(
                             education: profile.educations[i],
                             onEdit: () =>
@@ -1777,136 +1825,79 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // 5. Peer Anonymity Shield Card
+                  // 5. Anonymity: what others see when you send anonymously.
+                  // There is no pseudonym or ID: anonymous messages carry no
+                  // sender at all (only the controller sees who sent them).
                   Container(
+                    key: const ValueKey('anonymity-card'),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: _kSurfaceMuted,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: _kPrimary,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Icon(
-                                    Icons.fingerprint,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'PEER ANONYMITY SHIELD',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.6,
-                                        color: _kTextPrimary,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Ephemeral mask active',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: _kTextSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                ref
-                                    .read(userProfileProvider.notifier)
-                                    .rotateSalt();
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _kSurface,
-                                foregroundColor: _kTextPrimary,
-                                elevation: 0.5,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                minimumSize: const Size(0, 32),
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: _kPrimary,
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                              icon: const Icon(Icons.sync, size: 14),
-                              label: const Text(
-                                'Rotate',
-                                style: TextStyle(fontSize: 11),
+                              child: Icon(
+                                Icons.fingerprint,
+                                size: 16,
+                                color: Brand.onAccent,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppStrings.anonymityCardTitle,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                      color: _kTextPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    AppStrings.anonymityCardSubtitle,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: _kTextSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _kSurface,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Text(
-                                    'SALT: ',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontFamily: 'monospace',
-                                      color: _kTextTertiary,
-                                    ),
-                                  ),
-                                  Text(
-                                    _salts[profile.saltIndex],
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontFamily: 'monospace',
-                                      fontWeight: FontWeight.w600,
-                                      color: _kTextPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _kSurfaceMuted,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: const Text(
-                                  '12h left',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: _kTextSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
+                        _WhoSeesRow(
+                          who: AppStrings.anonymityMembersSee,
+                          what: AppStrings.anonymousUser,
+                          tag: AppStrings.anonymityNoId,
+                        ),
+                        const SizedBox(height: 6),
+                        _WhoSeesRow(
+                          who: AppStrings.anonymityControllerSees,
+                          what: profile.name,
+                          tag: AppStrings.anonymityReviews,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          AppStrings.anonymityCardNote,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.35,
+                            color: _kTextSecondary,
                           ),
                         ),
                       ],
@@ -1916,222 +1907,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                   // 6. Metrics 2x2 Bento Grid
                   GridView.count(
-                    crossAxisCount: 2,
+                    // One row of four on wide screens, 2 x 2 on phones.
+                    crossAxisCount: MediaQuery.sizeOf(context).width >= 640
+                        ? 4
+                        : 2,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
-                    childAspectRatio: 1.35,
+                    childAspectRatio: MediaQuery.sizeOf(context).width >= 640
+                        ? 1.25
+                        : 1.35,
                     children: [
-                      const _BentoCard(
+                      _BentoCard(
                         title: 'GROUPS JOINED',
                         icon: Icons.groups_outlined,
-                        value: '14',
-                        subtitle: 'active squads',
+                        value: '${groups.length}',
+                        subtitle: 'groups you are in',
                       ),
-                      const _BentoCard(
+                      _BentoCard(
                         title: 'CONTRIBUTIONS',
-                        icon: Icons.forum_outlined,
-                        value: '38',
-                        subtitle: '+5 this week',
+                        icon: PhosphorIconsRegular.chatsCircle,
+                        value: '$myPosts',
+                        subtitle: 'questions asked',
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: _kSurfaceSubtle,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _kBorderSubtle),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'AI CLARITY',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.6,
-                                    color: _kTextSecondary,
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.auto_awesome,
-                                  size: 16,
-                                  color: _kTextSecondary,
-                                ),
-                              ],
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
-                                  children: [
-                                    Text(
-                                      '94%',
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.5,
-                                        color: _kTextPrimary,
-                                      ),
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Top 5%',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: _kTextSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  height: 4,
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: _kSurfaceMuted,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                  alignment: Alignment.centerLeft,
-                                  child: FractionallySizedBox(
-                                    widthFactor: 0.94,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: _kPrimary,
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Diplomatic clarity',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: _kTextSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      _BentoCard(
+                        title: 'SAVED',
+                        icon: Icons.bookmark_outline,
+                        value: '${ref.watch(savedPostsProvider).length}',
+                        subtitle: 'saved questions',
                       ),
-                      const _BentoCard(
+                      _BentoCard(
                         title: 'MODERATED',
                         icon: Icons.gavel_outlined,
-                        value: '3',
-                        subtitle: 'squad spaces',
+                        value: '$moderated',
+                        subtitle: 'groups you lead',
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-
-                  // 7. Cryptographic Privacy Guarantee Card
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _kSurface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _kBorderSubtle),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.lock_outline,
-                          size: 18,
-                          color: _kTextPrimary,
-                        ),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Cryptographic Decoupling Active',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _kTextPrimary,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Your true identity is cryptographically separated from group submissions. Only you and designated controllers see designated audit metadata.',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  height: 1.35,
-                                  color: _kTextSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 8. Account & Security Settings Card
-                  Container(
-                    decoration: BoxDecoration(
-                      color: _kSurface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _kBorderSubtle),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(14, 14, 14, 6),
-                          child: Text(
-                            'ACCOUNT & PLATFORM PREFERENCES',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                              color: _kTextTertiary,
-                            ),
-                          ),
-                        ),
-                        _PreferenceTile(
-                          icon: Icons.shield_outlined,
-                          title: 'Default Tone Target',
-                          subtitle: _tones[profile.toneIndex],
-                          trailing: const Icon(
-                            Icons.tune,
-                            size: 16,
-                            color: _kTextSecondary,
-                          ),
-                          onTap: () {
-                            ref.read(userProfileProvider.notifier).cycleTone();
-                          },
-                        ),
-                        const Divider(height: 1, color: _kBorderSubtle),
-                        _PreferenceTile(
-                          icon: Icons.logout,
-                          title: AppStrings.logout,
-                          subtitle:
-                              'Terminates secure session tokens on device',
-                          trailing: const Icon(
-                            Icons.arrow_forward_ios,
-                            size: 13,
-                            color: _kTextTertiary,
-                          ),
-                          onTap: () {
-                            ref.read(sessionProvider.notifier).logout();
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
       ),
@@ -2189,6 +2003,64 @@ class _PresetAvatarOption extends StatelessWidget {
   }
 }
 
+/// One line of the anonymity card: who sees what.
+class _WhoSeesRow extends StatelessWidget {
+  const _WhoSeesRow({required this.who, required this.what, required this.tag});
+
+  final String who;
+  final String what;
+  final String tag;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: _kSurface,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  who.replaceAll(':', ''),
+                  style: TextStyle(fontSize: 10.5, color: _kTextTertiary),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  what,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _kTextPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: _kSurfaceMuted,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              tag,
+              style: TextStyle(fontSize: 10, color: _kTextSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SocialBadge extends StatelessWidget {
   const _SocialBadge({
     required this.icon,
@@ -2219,7 +2091,7 @@ class _SocialBadge extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: _kTextPrimary,
@@ -2252,7 +2124,7 @@ class _SkillChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
               color: _kTextPrimary,
@@ -2262,7 +2134,11 @@ class _SkillChip extends StatelessWidget {
             const SizedBox(width: 4),
             GestureDetector(
               onTap: onRemove,
-              child: const Icon(Icons.close, size: 13, color: _kTextSecondary),
+              child: Icon(
+                PhosphorIconsRegular.x,
+                size: 13,
+                color: _kTextSecondary,
+              ),
             ),
           ],
         ],
@@ -2295,7 +2171,11 @@ class _ExperienceItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: _kBorderSubtle),
           ),
-          child: const Icon(Icons.work_outline, size: 18, color: _kPrimary),
+          child: Icon(
+            PhosphorIconsRegular.briefcase,
+            size: 18,
+            color: _kPrimary,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -2308,7 +2188,7 @@ class _ExperienceItem extends StatelessWidget {
                   Expanded(
                     child: Text(
                       experience.role,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _kTextPrimary,
@@ -2319,8 +2199,8 @@ class _ExperienceItem extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(
-                          Icons.edit_outlined,
+                        icon: Icon(
+                          PhosphorIconsRegular.pencilSimple,
                           size: 14,
                           color: _kTextSecondary,
                         ),
@@ -2331,7 +2211,7 @@ class _ExperienceItem extends StatelessWidget {
                       const SizedBox(width: 8),
                       IconButton(
                         icon: const Icon(
-                          Icons.delete_outline,
+                          PhosphorIconsRegular.trash,
                           size: 14,
                           color: Colors.redAccent,
                         ),
@@ -2346,18 +2226,18 @@ class _ExperienceItem extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 experience.company,
-                style: const TextStyle(fontSize: 12, color: _kTextSecondary),
+                style: TextStyle(fontSize: 12, color: _kTextSecondary),
               ),
               const SizedBox(height: 1),
               Text(
                 '${experience.duration} • ${experience.location}',
-                style: const TextStyle(fontSize: 11, color: _kTextTertiary),
+                style: TextStyle(fontSize: 11, color: _kTextTertiary),
               ),
               if (experience.description.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   experience.description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
                     color: _kTextSecondary,
@@ -2396,7 +2276,11 @@ class _EducationItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: _kBorderSubtle),
           ),
-          child: const Icon(Icons.school_outlined, size: 18, color: _kPrimary),
+          child: Icon(
+            PhosphorIconsRegular.graduationCap,
+            size: 18,
+            color: _kPrimary,
+          ),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -2409,7 +2293,7 @@ class _EducationItem extends StatelessWidget {
                   Expanded(
                     child: Text(
                       education.school,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _kTextPrimary,
@@ -2420,8 +2304,8 @@ class _EducationItem extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(
-                          Icons.edit_outlined,
+                        icon: Icon(
+                          PhosphorIconsRegular.pencilSimple,
                           size: 14,
                           color: _kTextSecondary,
                         ),
@@ -2432,7 +2316,7 @@ class _EducationItem extends StatelessWidget {
                       const SizedBox(width: 8),
                       IconButton(
                         icon: const Icon(
-                          Icons.delete_outline,
+                          PhosphorIconsRegular.trash,
                           size: 14,
                           color: Colors.redAccent,
                         ),
@@ -2447,13 +2331,13 @@ class _EducationItem extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${education.degree} (${education.duration})',
-                style: const TextStyle(fontSize: 12, color: _kTextSecondary),
+                style: TextStyle(fontSize: 12, color: _kTextSecondary),
               ),
               if (education.details.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   education.details,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     height: 1.35,
                     color: _kTextSecondary,
@@ -2490,7 +2374,7 @@ class _EditProfileTextField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: _kTextPrimary,
@@ -2506,11 +2390,11 @@ class _EditProfileTextField extends StatelessWidget {
           child: TextField(
             controller: controller,
             maxLines: maxLines,
-            style: const TextStyle(fontSize: 13, color: _kTextPrimary),
+            style: TextStyle(fontSize: 13, color: _kTextPrimary),
             decoration: InputDecoration(
               prefixIcon: Icon(icon, size: 16, color: _kTextTertiary),
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 13, color: _kTextTertiary),
+              hintStyle: TextStyle(fontSize: 13, color: _kTextTertiary),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
@@ -2533,8 +2417,8 @@ class _GridPatternPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : const Color(0xFFE4E4E7).withValues(alpha: 0.6)
+          ? Brand.card.withValues(alpha: 0.08)
+          : Brand.border.withValues(alpha: 0.6)
       ..strokeWidth = 1.0;
 
     const step = 20.0;
@@ -2581,7 +2465,7 @@ class _BentoCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
@@ -2596,7 +2480,7 @@ class _BentoCard extends StatelessWidget {
             children: [
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.5,
@@ -2605,7 +2489,7 @@ class _BentoCard extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 10, color: _kTextSecondary),
+                style: TextStyle(fontSize: 10, color: _kTextSecondary),
               ),
             ],
           ),
@@ -2622,11 +2506,12 @@ class _PreferenceTile extends StatelessWidget {
     required this.subtitle,
     required this.trailing,
     this.onTap,
+    super.key,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Widget trailing;
   final VoidCallback? onTap;
 
@@ -2646,20 +2531,19 @@ class _PreferenceTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 13,
+                    style: TextStyle(
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: _kTextPrimary,
                     ),
                   ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _kTextSecondary,
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 12, color: _kTextSecondary),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -2682,4 +2566,586 @@ String _userInitials(String name) {
     return parts.first.substring(0, 1).toUpperCase();
   }
   return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+}
+
+/// Asks for the password, then deletes the account. Stays open with the
+/// error when the server refuses, so a typo never signs the user out.
+class _DeleteAccountDialog extends ConsumerStatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  ConsumerState<_DeleteAccountDialog> createState() =>
+      _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
+  final _password = TextEditingController();
+  var _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (_password.text.isEmpty) {
+      setState(() => _error = AppStrings.missingCredentials);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(sessionProvider.notifier)
+          .deleteAccount(password: _password.text);
+      if (mounted) Navigator.of(context).pop();
+    } on RepositoryException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = AppStrings.errorGeneric);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        AppStrings.deleteAccount,
+        style: TextStyle(fontSize: 17),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            AppStrings.deleteAccountBody,
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            enabled: !_busy,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(
+              labelText: AppStrings.passwordLabel,
+              errorText: _error,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _delete(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _delete,
+          style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+          child: _busy
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Brand.onAccent,
+                  ),
+                )
+              : const Text(AppStrings.deleteAccount),
+        ),
+      ],
+    );
+  }
+}
+
+/// Current password plus the new one twice. Stays open on errors.
+class _ChangePasswordDialog extends ConsumerStatefulWidget {
+  const _ChangePasswordDialog();
+
+  @override
+  ConsumerState<_ChangePasswordDialog> createState() =>
+      _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  var _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_current.text.isEmpty) {
+      setState(() => _error = AppStrings.missingCredentials);
+      return;
+    }
+    if (_next.text.length < 8) {
+      setState(() => _error = AppStrings.passwordTooShort);
+      return;
+    }
+    if (_next.text != _confirm.text) {
+      setState(() => _error = AppStrings.passwordsDontMatch);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(sessionProvider.notifier)
+          .changePassword(
+            currentPassword: _current.text,
+            newPassword: _next.text,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } on RepositoryException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = AppStrings.errorGeneric);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _field(TextEditingController c, String label, List<String> hints) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        obscureText: true,
+        enabled: !_busy,
+        autofillHints: hints,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        AppStrings.changePassword,
+        style: TextStyle(fontSize: 17),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _field(_current, AppStrings.currentPasswordLabel, const [
+            AutofillHints.password,
+          ]),
+          _field(_next, AppStrings.resetNewPasswordLabel, const [
+            AutofillHints.newPassword,
+          ]),
+          _field(_confirm, AppStrings.confirmNewPasswordLabel, const [
+            AutofillHints.newPassword,
+          ]),
+          if (_error != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _error!,
+                style: TextStyle(color: Colors.red.shade700, fontSize: 12.5),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text(AppStrings.cancel),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          style: FilledButton.styleFrom(backgroundColor: Brand.accent),
+          child: _busy
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Brand.onAccent,
+                  ),
+                )
+              : const Text(AppStrings.changePassword),
+        ),
+      ],
+    );
+  }
+}
+
+/// Confirms ending every session; signs out here on success.
+class _LogoutAllDialog extends ConsumerStatefulWidget {
+  const _LogoutAllDialog();
+
+  @override
+  ConsumerState<_LogoutAllDialog> createState() => _LogoutAllDialogState();
+}
+
+class _LogoutAllDialogState extends ConsumerState<_LogoutAllDialog> {
+  var _busy = false;
+  String? _error;
+
+  Future<void> _go() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).logoutAll();
+      if (mounted) Navigator.of(context).pop();
+    } on RepositoryException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = AppStrings.errorGeneric);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppStrings.logoutAll, style: TextStyle(fontSize: 17)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            AppStrings.logoutAllBody,
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              style: TextStyle(color: Colors.red.shade700, fontSize: 12.5),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.cancel),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _go,
+          style: FilledButton.styleFrom(backgroundColor: Brand.accent),
+          child: _busy
+              ? SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Brand.onAccent,
+                  ),
+                )
+              : const Text(AppStrings.logoutAll),
+        ),
+      ],
+    );
+  }
+}
+
+/// "@handle" under the name, or a prompt to choose one.
+class _HandleLine extends StatelessWidget {
+  const _HandleLine({required this.handle, required this.onEdit});
+
+  final String? handle;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      key: const ValueKey('profile-handle'),
+      onTap: onEdit,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              handle == null ? 'Choose your @handle' : '@$handle',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: handle == null ? Brand.peachInk : _kTextPrimary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              handle == null
+                  ? Icons.add_circle_outline
+                  : PhosphorIconsRegular.pencilSimple,
+              size: 13,
+              color: _kTextSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The interests the For You feed starts from.
+class _FeedInterestsCard extends StatelessWidget {
+  const _FeedInterestsCard({
+    required this.interests,
+    required this.onEdit,
+    required this.onPersonalized,
+  });
+
+  final InterestState? interests;
+  final VoidCallback onEdit;
+  final ValueChanged<bool> onPersonalized;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = interests;
+    final picked = [
+      for (final id in state?.picked ?? const <String>[]) ?state!.byId(id),
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _kSurface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _kBorderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Feed interests',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _kTextPrimary,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('profile-edit-interests'),
+                onPressed: onEdit,
+                child: Text(picked.isEmpty ? 'Choose' : 'Edit'),
+              ),
+            ],
+          ),
+          Text(
+            picked.isEmpty
+                ? 'Pick topics you care about and For You shows those questions first.'
+                : 'For You starts from these and learns from what you like and answer. Only you see this list.',
+            style: TextStyle(fontSize: 12, height: 1.4, color: _kTextSecondary),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Personalise For You',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _kTextPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      // Says what the switch is doing now, not only "off".
+                      (state?.personalized ?? true)
+                          ? 'On: For You uses your topics and the questions you like and answer.'
+                          : 'Off: For You shows what is popular and new, and your activity is not used.',
+                      style: TextStyle(fontSize: 11.5, color: _kTextSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Switch.adaptive(
+                key: const ValueKey('profile-personalized'),
+                value: state?.personalized ?? true,
+                onChanged: state == null ? null : onPersonalized,
+              ),
+            ],
+          ),
+          if (picked.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final option in picked)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Brand.card,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: _kBorderSubtle),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          interestIcon(option.icon),
+                          size: 14,
+                          color: _kTextPrimary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          option.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _kTextPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The way from the profile to Settings (account and app preferences).
+class _OpenSettingsTile extends StatelessWidget {
+  const _OpenSettingsTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Brand.card,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Surfaces.radius),
+        side: BorderSide(color: Brand.border),
+      ),
+      child: ListTile(
+        key: const ValueKey('profile-open-settings'),
+        onTap: onTap,
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: Brand.accent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            PhosphorIconsRegular.gear,
+            size: 18,
+            color: Brand.onAccent,
+          ),
+        ),
+        title: const Text(
+          'Settings',
+          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          'Premium, preferences, account and security',
+          style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
+        ),
+        trailing: Icon(
+          PhosphorIconsRegular.caretRight,
+          size: 14,
+          color: Brand.inkFaint,
+        ),
+      ),
+    );
+  }
+}
+
+/// The avatar photo painted across the whole circle (Run 148).
+DecorationImage? _avatarImage(BuildContext context, String? url) {
+  final image = safeImageProvider(url);
+  if (image == null) return null;
+  return DecorationImage(
+    image: image,
+    fit: BoxFit.cover,
+    colorFilter: trueColorsFilter(context),
+  );
+}
+
+/// The profile page layout (Run 153). Narrow: one scrolling column.
+/// Wide (content 1100 px or more): the first section (the identity card)
+/// spans the top, and the other sections alternate into two columns.
+class _ProfileLayout extends StatelessWidget {
+  const _ProfileLayout({required this.narrowPad, required this.children});
+
+  final double narrowPad;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < 1100) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(narrowPad, 14, narrowPad, 48),
+        children: children,
+      );
+    }
+    final pad = ((width - 1280) / 2).clamp(32.0, double.infinity);
+    // Spacers between sections are dropped; the columns add their own.
+    final sections = [
+      for (final c in children)
+        if (c is! SizedBox) c,
+    ];
+    final left = <Widget>[];
+    final right = <Widget>[];
+    for (var i = 1; i < sections.length; i++) {
+      (i.isOdd ? left : right).add(
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: sections[i]),
+      );
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(pad, 18, pad, 48),
+      children: [
+        if (sections.isNotEmpty) sections.first,
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 6, child: Column(children: left)),
+            const SizedBox(width: 16),
+            Expanded(flex: 5, child: Column(children: right)),
+          ],
+        ),
+      ],
+    );
+  }
 }

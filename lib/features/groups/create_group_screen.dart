@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:talk_it_out/core/ui/celebrate.dart';
+import 'package:talk_it_out/core/ui/app_icons.dart';
+import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/core/errors/repository_exception.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
 import 'package:talk_it_out/features/groups/group_providers.dart';
+import 'package:talk_it_out/features/premium/group_templates.dart';
 
 class CreateGroupScreen extends ConsumerStatefulWidget {
   const CreateGroupScreen({super.key});
@@ -34,7 +38,10 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
           .read(groupRepositoryProvider)
           .createGroup(agenda: _agenda.text);
       ref.invalidate(groupsProvider);
-      if (mounted) context.go('/groups/${group.id}');
+      if (mounted) {
+        Celebrate.burst(context);
+        context.go('/groups/${group.id}');
+      }
     } on RepositoryException catch (error) {
       setState(() => _error = error.message);
     } catch (_) {
@@ -118,95 +125,60 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Controller Role Card with left amber accent bar
+          // The black controller notice from the Stitch export (Run 132).
           Container(
-            clipBehavior: Clip.antiAlias,
+            key: const ValueKey('controller-notice'),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(16),
+              color: Brand.accent,
+              borderRadius: BorderRadius.circular(20),
             ),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 5, color: scheme.tertiary),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: scheme.tertiary.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              Icons.shield_rounded,
-                              color: scheme.tertiary,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      'You will be the Controller',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: scheme.tertiary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.tertiary.withValues(
-                                          alpha: 0.15,
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        'ROLE LEAD',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: scheme.tertiary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'As group creator, you review original posts alongside AI rewrites to maintain productive, psychologically safe discourse.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.35,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Brand.card,
+                    shape: BoxShape.circle,
                   ),
-                ],
-              ),
+                  child: Icon(
+                    PhosphorIconsRegular.shieldCheck,
+                    color: Brand.ink,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'You become the Controller',
+                        style: TextStyle(
+                          fontSize: 17,
+                          height: 24 / 17,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.2,
+                          color: Brand.onAccent,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'You review AI-rewritten messages before they appear '
+                        'in the group chat. Only you can see who sent '
+                        'anonymous messages.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 18 / 13,
+                          color: Brand.onAccent.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -239,6 +211,11 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     prefixIcon: Icon(Icons.topic_rounded),
                   ),
                   onSubmitted: (_) => _busy ? null : _submit(),
+                ),
+                const SizedBox(height: 12),
+                // Premium templates fill in the topic (docs/PREMIUM_PLAN.md).
+                GroupTemplates(
+                  onPick: (agenda) => setState(() => _agenda.text = agenda),
                 ),
                 const SizedBox(height: 12),
                 Text(

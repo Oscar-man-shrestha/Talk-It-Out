@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:talk_it_out/core/ui/motion.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/core/errors/repository_exception.dart';
 import 'package:talk_it_out/core/models/enums.dart';
@@ -12,21 +13,22 @@ import 'package:talk_it_out/core/widgets/async_body.dart';
 import 'package:talk_it_out/features/groups/group_providers.dart';
 import 'package:talk_it_out/features/review/data/raw_message.dart';
 import 'package:talk_it_out/features/review/review_providers.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/features/groups/chat_image.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/features/review/moderation_notes.dart';
 
 // Stitch Monochrome Precision Tokens
-const _kPrimary = Brand.accent;
-const _kSurface = Brand.card;
-const _kSurfaceMuted = Brand.muted;
-const _kSurfaceSubtle = Brand.canvas;
-const _kBorderSubtle = Brand.border;
-const _kBorderStrong = Brand.borderStrong;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kError = Color(0xFFBA1A1A);
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kSurfaceSubtle => Brand.canvas;
+Color get _kBorderSubtle => Brand.border;
+Color get _kBorderStrong => Brand.borderStrong;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kError => Brand.danger;
 
 class ReviewDetailScreen extends ConsumerStatefulWidget {
   const ReviewDetailScreen({
@@ -109,6 +111,7 @@ class _ReviewDetailScreenState extends ConsumerState<ReviewDetailScreen> {
   }
 
   Future<void> _decide({required bool accept}) async {
+    Haptics.decide();
     setState(() {
       _busy = true;
       _error = null;
@@ -198,9 +201,9 @@ class _ReviewDetailAppBar extends StatelessWidget
 
     return Container(
       height: 56,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0A0A0A),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: Brand.card,
+        border: Border(bottom: BorderSide(color: Brand.border)),
       ),
       child: SafeArea(
         bottom: false,
@@ -209,11 +212,7 @@ class _ReviewDetailAppBar extends StatelessWidget
           child: Row(
             children: [
               IconButton(
-                icon: const Icon(
-                  PhosphorIconsRegular.arrowLeft,
-                  size: 22,
-                  color: Colors.white,
-                ),
+                icon: const BackDisc(),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 tooltip: 'Back',
@@ -224,14 +223,14 @@ class _ReviewDetailAppBar extends StatelessWidget
                 width: 24,
                 height: 24,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Brand.accent,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Center(
+                child: Center(
                   child: Text(
                     'T',
                     style: TextStyle(
-                      color: Brand.ink,
+                      color: Brand.onAccent,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -242,14 +241,14 @@ class _ReviewDetailAppBar extends StatelessWidget
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'TALK IT OUT',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.1,
-                      color: Colors.white70,
+                      color: Brand.inkSoft,
                     ),
                   ),
                   Text(
@@ -258,7 +257,7 @@ class _ReviewDetailAppBar extends StatelessWidget
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.015,
-                      color: Colors.white,
+                      color: Brand.ink,
                     ),
                   ),
                 ],
@@ -267,10 +266,10 @@ class _ReviewDetailAppBar extends StatelessWidget
               PopupMenuButton<String>(
                 key: const ValueKey('review-menu'),
                 tooltip: 'More',
-                icon: const Icon(
+                icon: Icon(
                   PhosphorIconsRegular.dotsThreeVertical,
                   size: 20,
-                  color: Colors.white70,
+                  color: Brand.inkSoft,
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
@@ -294,14 +293,14 @@ class _ReviewDetailAppBar extends StatelessWidget
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: const Color(0x1AFFFFFF),
+                  color: Brand.soft,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0x33FFFFFF)),
+                  border: Border.all(color: Brand.border),
                 ),
-                child: const Icon(
+                child: Icon(
                   PhosphorIconsRegular.user,
                   size: 18,
-                  color: Colors.white,
+                  color: Brand.ink,
                 ),
               ),
             ],
@@ -448,7 +447,7 @@ class _SubmissionHeader extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.only(bottom: 14),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: _kBorderSubtle)),
       ),
       child: Row(
@@ -460,7 +459,7 @@ class _SubmissionHeader extends StatelessWidget {
               children: [
                 Text(
                   'REVIEW SUBMISSION #$subId',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.12,
                     fontWeight: FontWeight.w600,
@@ -470,7 +469,7 @@ class _SubmissionHeader extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   agenda,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.02,
@@ -501,7 +500,7 @@ class _SubmissionHeader extends StatelessWidget {
                 Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: _kPrimary,
                     shape: BoxShape.circle,
                   ),
@@ -513,7 +512,7 @@ class _SubmissionHeader extends StatelessWidget {
                       : status == MessageStatus.accepted
                       ? 'ACCEPTED'
                       : 'REJECTED',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.06,
@@ -585,7 +584,7 @@ class _MetadataCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         senderLabel,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: _kTextPrimary,
@@ -594,7 +593,7 @@ class _MetadataCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 5),
-                    const Icon(
+                    Icon(
                       PhosphorIconsFill.shieldCheck,
                       size: 14,
                       color: _kTextSecondary,
@@ -604,7 +603,7 @@ class _MetadataCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   'Received ${formatWhen(message.createdAt)}',
-                  style: const TextStyle(fontSize: 12, color: _kTextSecondary),
+                  style: TextStyle(fontSize: 12, color: _kTextSecondary),
                 ),
               ],
             ),
@@ -632,7 +631,7 @@ class _MetadataCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   scoreText,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: _kTextPrimary,
@@ -660,7 +659,7 @@ class _SectionToggleBar extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Text(
+        Text(
           'ORIGINAL AND REWRITE',
           style: TextStyle(
             fontSize: 12,
@@ -671,13 +670,13 @@ class _SectionToggleBar extends StatelessWidget {
         ),
         InkWell(
           onTap: onToggle,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(999),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   PhosphorIconsRegular.slidersHorizontal,
                   size: 14,
                   color: _kTextPrimary,
@@ -685,7 +684,7 @@ class _SectionToggleBar extends StatelessWidget {
                 const SizedBox(width: 5),
                 Text(
                   diffActive ? 'Hide changes' : 'Show changes',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: _kTextPrimary,
@@ -717,10 +716,10 @@ class _OriginalDraftCard extends StatelessWidget {
     final intentScore = message.intentPreservationScore;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _kSurface,
-        borderRadius: BorderRadius.circular(12),
+        color: Brand.soft,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _kBorderSubtle),
       ),
       child: Column(
@@ -730,7 +729,7 @@ class _OriginalDraftCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
-                children: const [
+                children: [
                   Icon(
                     PhosphorIconsRegular.notePencil,
                     size: 17,
@@ -738,7 +737,7 @@ class _OriginalDraftCard extends StatelessWidget {
                   ),
                   SizedBox(width: 6),
                   Text(
-                    'ORIGINAL MESSAGE',
+                    'Original (only you can see this)',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -752,12 +751,12 @@ class _OriginalDraftCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: _kSurfaceMuted,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: _kBorderSubtle),
                 ),
                 child: Text(
                   '$words words',
-                  style: const TextStyle(fontSize: 11, color: _kTextSecondary),
+                  style: TextStyle(fontSize: 11, color: _kTextSecondary),
                 ),
               ),
             ],
@@ -765,18 +764,12 @@ class _OriginalDraftCard extends StatelessWidget {
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _kSurfaceSubtle,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _kBorderSubtle),
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 2),
             child: Text(
               '“${message.originalText}”',
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.5,
-                fontStyle: FontStyle.italic,
+              style: TextStyle(
+                fontSize: 15,
+                height: 22 / 15,
                 color: _kTextPrimary,
               ),
             ),
@@ -795,7 +788,7 @@ class _OriginalDraftCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       PhosphorIconsRegular.info,
                       size: 13,
                       color: _kTextSecondary,
@@ -814,7 +807,7 @@ class _OriginalDraftCard extends StatelessWidget {
                 intentScore == null
                     ? 'Meaning kept: not scored yet'
                     : 'Meaning kept: ${(intentScore * 100).round()}%',
-                style: const TextStyle(fontSize: 11, color: _kTextSecondary),
+                style: TextStyle(fontSize: 11, color: _kTextSecondary),
               ),
             ],
           ),
@@ -870,121 +863,138 @@ class _AiProposalCard extends StatelessWidget {
         : ('NOT AVAILABLE', false);
     return Container(
       key: const ValueKey('rewrite-card'),
-      padding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: _kSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: ready ? _kPrimary : _kBorderSubtle,
-          width: ready ? 2 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                PhosphorIconsRegular.sparkle,
-                size: 18,
-                color: _kPrimary,
-              ),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'AI rewrite',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: _kTextPrimary,
-                  ),
-                ),
-              ),
-              Container(
-                key: ValueKey('rewrite-badge-$badge'),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeDark ? _kPrimary : _kSurfaceSubtle,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: badgeDark ? _kPrimary : _kBorderSubtle,
-                  ),
-                ),
-                child: Text(
-                  badge,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
-                    color: badgeDark ? Colors.white : _kTextSecondary,
-                  ),
-                ),
-              ),
-            ],
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _kBorderSubtle),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
-          const SizedBox(height: 12),
-          if (ready)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _kSurfaceSubtle,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _kBorderSubtle),
-              ),
-              child: diffActive
-                  ? _buildHighlightedProposal(_rewriteText)
-                  : Text(
-                      _rewriteText,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        height: 1.5,
-                        color: _kTextPrimary,
-                      ),
-                    ),
-            )
-          else if (_waiting)
-            _StatusPanel(
-              key: const ValueKey('rewrite-waiting'),
-              icon: null,
-              title: _slow
-                  ? 'This is taking longer than usual'
-                  : 'The AI is rewriting this message',
-              body: _slow
-                  ? 'The rewrite service may be busy. You can wait, ask for a new rewrite, or reject the message.'
-                  : 'This usually takes a few seconds. This page updates by itself.',
-              action: _slow ? 'Try a new rewrite' : null,
-              onAction: busy ? null : onNewRewrite,
-            )
-          else
-            _StatusPanel(
-              key: const ValueKey('rewrite-failed'),
-              icon: PhosphorIconsRegular.warningCircle,
-              title: 'The AI could not rewrite this message',
-              body: 'Ask for a new rewrite, or reject the message. Only a rewrite can be published, so the original wording never reaches the group.',
-              action: 'Try a new rewrite',
-              onAction: busy ? null : onNewRewrite,
+        ],
+      ),
+      // The black left edge from the Stitch export, clipped to the card.
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: ready ? _kPrimary : _kBorderSubtle,
+              width: 4,
             ),
-          if (ready) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                if (message.intentPreservationScore != null)
-                  _RationalePill(
-                    text:
-                        'Meaning kept: ${(message.intentPreservationScore! * 100).round()}%',
+                Icon(PhosphorIconsRegular.sparkle, size: 18, color: _kPrimary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'AI rewrite (what the group will see)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _kTextPrimary,
+                    ),
                   ),
-                if (message.relevanceLabel != null)
-                  _RationalePill(text: relevanceText(message.relevanceLabel!)),
-                _RationalePill(
-                  text: _changedLabel(_changedWords(_rewriteText)),
+                ),
+                Container(
+                  key: ValueKey('rewrite-badge-$badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeDark ? _kPrimary : _kSurfaceSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: badgeDark ? _kPrimary : _kBorderSubtle,
+                    ),
+                  ),
+                  child: Text(
+                    badge,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                      color: badgeDark ? Brand.onAccent : _kTextSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            if (ready)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _kSurfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _kBorderSubtle),
+                ),
+                child: diffActive
+                    ? _buildHighlightedProposal(_rewriteText)
+                    : Text(
+                        _rewriteText,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.5,
+                          color: _kTextPrimary,
+                        ),
+                      ),
+              )
+            else if (_waiting)
+              _StatusPanel(
+                key: const ValueKey('rewrite-waiting'),
+                icon: null,
+                title: _slow
+                    ? 'This is taking longer than usual'
+                    : 'The AI is rewriting this message',
+                body: _slow
+                    ? 'The rewrite service may be busy. You can wait, ask for a new rewrite, or reject the message.'
+                    : 'This usually takes a few seconds. This page updates by itself.',
+                action: _slow ? 'Try a new rewrite' : null,
+                onAction: busy ? null : onNewRewrite,
+              )
+            else
+              _StatusPanel(
+                key: const ValueKey('rewrite-failed'),
+                icon: PhosphorIconsRegular.warningCircle,
+                title: 'The AI could not rewrite this message',
+                body: 'Ask for a new rewrite, or reject the message. Only a rewrite can be published, so the original wording never reaches the group.',
+                action: 'Try a new rewrite',
+                onAction: busy ? null : onNewRewrite,
+              ),
+            if (ready) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (message.intentPreservationScore != null)
+                    _RationalePill(
+                      text:
+                          'Meaning kept: ${(message.intentPreservationScore! * 100).round()}%',
+                    ),
+                  if (message.relevanceLabel != null)
+                    _RationalePill(
+                      text: relevanceText(message.relevanceLabel!),
+                    ),
+                  _RationalePill(
+                    text: _changedLabel(_changedWords(_rewriteText)),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1024,7 +1034,7 @@ class _AiProposalCard extends StatelessWidget {
         TextSpan(
           text: match[0],
           style: changed
-              ? const TextStyle(
+              ? TextStyle(
                   backgroundColor: _kSurfaceMuted,
                   fontWeight: FontWeight.w600,
                   decoration: TextDecoration.underline,
@@ -1039,7 +1049,7 @@ class _AiProposalCard extends StatelessWidget {
     if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
     return Text.rich(
       TextSpan(
-        style: const TextStyle(fontSize: 15, height: 1.5, color: _kTextPrimary),
+        style: TextStyle(fontSize: 15, height: 1.5, color: _kTextPrimary),
         children: spans,
       ),
     );
@@ -1057,21 +1067,17 @@ class _RationalePill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: _kSurfaceSubtle,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(color: _kBorderSubtle),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            PhosphorIconsRegular.check,
-            size: 13,
-            color: _kTextPrimary,
-          ),
+          Icon(PhosphorIconsRegular.check, size: 13, color: _kTextPrimary),
           const SizedBox(width: 5),
           Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: _kTextPrimary,
@@ -1096,11 +1102,11 @@ class _DecidedDock extends StatelessWidget {
     return Container(
       key: const ValueKey('decided-dock'),
       padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 18),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _kSurface,
         border: Border(top: BorderSide(color: _kBorderSubtle)),
       ),
-      child: const SafeArea(
+      child: SafeArea(
         top: false,
         child: Row(
           children: [
@@ -1147,7 +1153,7 @@ class _FixedActionDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _kSurface,
         border: Border(top: BorderSide(color: _kBorderSubtle)),
         boxShadow: [
@@ -1176,10 +1182,7 @@ class _FixedActionDock extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _kTextPrimary,
                           backgroundColor: _kSurface,
-                          side: const BorderSide(
-                            color: _kBorderStrong,
-                            width: 1.2,
-                          ),
+                          side: BorderSide(color: _kBorderStrong, width: 1.2),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -1211,19 +1214,19 @@ class _FixedActionDock extends StatelessWidget {
                         onPressed: busy || !canPublish ? null : onAccept,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: _kPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: Brand.onAccent,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
                         child: busy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: Brand.onAccent,
                                 ),
                               )
                             : Row(
@@ -1263,23 +1266,16 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFDAD6),
+        color: Brand.dangerSoft,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _kError.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          const Icon(
-            PhosphorIconsRegular.warningCircle,
-            size: 16,
-            color: _kError,
-          ),
+          Icon(PhosphorIconsRegular.warningCircle, size: 16, color: _kError),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(fontSize: 13, color: _kError),
-            ),
+            child: Text(error, style: TextStyle(fontSize: 13, color: _kError)),
           ),
         ],
       ),
@@ -1307,7 +1303,7 @@ class _AttachedImageCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(PhosphorIconsRegular.image, size: 16, color: Brand.inkSoft),
               SizedBox(width: 6),
@@ -1323,7 +1319,7 @@ class _AttachedImageCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Published with the rewrite if you accept. Check it does not '
             'show who sent it.',
             style: TextStyle(fontSize: 11.5, color: Brand.inkSoft),
@@ -1385,7 +1381,7 @@ class _StatusPanel extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: _kTextPrimary,
@@ -1394,7 +1390,7 @@ class _StatusPanel extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.4,
                     color: _kTextSecondary,

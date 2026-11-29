@@ -116,7 +116,7 @@ class GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
   @override
   Widget build(BuildContext context) {
     if (!_google.configured) return const SizedBox.shrink();
-    final webButton = kIsWeb && _ready ? renderGoogleButton() : null;
+    final webReady = kIsWeb && _ready;
     final showOwnButton = !kIsWeb && _ready;
 
     return Padding(
@@ -124,7 +124,7 @@ class GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Expanded(child: Divider(color: Brand.border)),
               Padding(
@@ -138,8 +138,24 @@ class GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
             ],
           ),
           const SizedBox(height: 14),
-          if (webButton != null)
-            Center(child: SizedBox(height: 44, child: webButton))
+          if (webReady)
+            // Google draws its button at a fixed width: fit it to the
+            // space (Google allows 200 to 400 px), or phones clip it.
+            LayoutBuilder(
+              builder: (context, box) {
+                final width = box.maxWidth.clamp(200.0, 400.0).floorToDouble();
+                final button = renderGoogleButton(width: width);
+                if (button == null) return const SizedBox.shrink();
+                return Center(
+                  child: SizedBox(
+                    key: ValueKey(width),
+                    width: width,
+                    height: 44,
+                    child: button,
+                  ),
+                );
+              },
+            )
           else if (showOwnButton)
             SizedBox(
               height: 44,
@@ -147,7 +163,7 @@ class GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
                 onPressed: widget.disabled || _busy ? null : _tap,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Brand.ink,
-                  side: const BorderSide(color: Brand.border),
+                  side: BorderSide(color: Brand.border),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -158,7 +174,7 @@ class GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Row(
+                    : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
@@ -186,7 +202,7 @@ class GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
             Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFFBA1A1A), fontSize: 12),
+              style: TextStyle(color: Brand.danger, fontSize: 12),
             ),
           ],
         ],

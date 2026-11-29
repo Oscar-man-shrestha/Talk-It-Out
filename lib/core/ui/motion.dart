@@ -174,3 +174,13 @@ class AnimatedCount extends StatelessWidget {
 
 /// A light tap on devices that have a haptic engine; nothing elsewhere.
 void tapFeedback() => HapticFeedback.selectionClick();
+
+/// One haptic vocabulary for the whole app (Run 156), as iOS apps use it:
+/// [select] for picks and toggles, [light] for likes, votes and sends,
+/// [decide] for decisions that change what others see (accept, publish,
+/// post). No-ops where there is no haptic engine (web, desktop).
+abstract final class Haptics {
+  static void select() => HapticFeedback.selectionClick();
+  static void light() => HapticFeedback.lightImpact();
+  static void decide() => HapticFeedback.mediumImpact();
+}

@@ -189,6 +189,34 @@ abstract final class AppStrings {
       'People liked your question "$title".';
   static const loading = 'Loading';
   static const retry = 'Try again';
+  static const close = 'Close';
+
+  // Writing help (Run 156).
+  static const rephrase = 'Rephrase';
+  static const rephraseTitle = 'Rephrase with AI';
+  static const rephraseSubtitle = 'Same meaning, better words. You decide.';
+  static const rephraseWorking = 'Rewriting… your meaning stays the same.';
+  static const rephraseUse = 'Use this';
+  static const rephraseAgain = 'Try again';
+  static const rephraseSameMeaning = 'Checked: it means the same as yours.';
+  static const rephraseAlreadyGood =
+      'Your wording is already clear. Nothing to change.';
+  static String rephraseMatch(int percent) =>
+      'Checked by AI: means the same as yours ($percent% match).';
+  static const rephraseApplied = 'Rephrased. You can still edit it.';
+  static const undo = 'Undo';
+  static const speakInstead = 'Speak';
+  static const seeTranslation = 'See translation';
+  static const hideTranslation = 'Hide translation';
+  static const translating = 'Translating…';
+  static const translatedByAi = 'Translated by AI';
+  static const summaryTitle = 'Answers in brief';
+  static String summaryFrom(int n) => 'AI summary of $n answers · no names';
+  static const summaryShow = 'Summarise the answers';
+  static const summaryWorking = 'Reading the answers…';
+  static const cautionTitle = 'Before you post';
+  static const rephraseKindly = 'Rephrase kindly';
+  static const neuralLabel = 'AI';
   static const errorGeneric = 'Something went wrong. Please try again.';
   static const serverUnreachable =
       'Can\'t reach the server. Check your connection and try again.';
@@ -290,6 +318,46 @@ abstract final class AppStrings {
   static const delete = 'Delete';
   static const add = 'Add';
   static const edit = 'Edit';
+  static const yourQuestion = 'Your question';
+  static const yourQuestionLocked = "Your question · can't be edited";
+  static const questionLocked =
+      "Questions can't be edited once they're posted. You can delete it and ask again.";
+  static const askNoEditNotice =
+      "Questions can't be edited after posting, so check yours first. Rephrase can help.";
+
+  // Question insights (Run 159).
+  static String insightsLine(int views, int saves) =>
+      '${views == 1 ? '1 person' : '$views people'} opened it · ${saves == 1 ? '1 save' : '$saves saves'}';
+  static const insightsOpen = 'Insights';
+
+  // Muted words (Run 159).
+  static const mutedWordsTitle = 'Muted words';
+  static const mutedWordsHint =
+      'Questions with these words or phrases are hidden from your feed and search. Only on this device.';
+  static const mutedWordsField = 'A word or phrase';
+  static const mutedWordsAdd = 'Mute';
+  static const mutedWordsEmpty = 'Nothing muted yet.';
+  static const mutedWordsUnmute = 'Unmute';
+  static String mutedWordsCount(int n) => n == 0
+      ? 'Hide questions with words you choose'
+      : (n == 1 ? '1 word muted' : '$n words muted');
+  static String mutedHidden(int n) => n == 1
+      ? '1 question hidden by your muted words'
+      : '$n questions hidden by your muted words';
+  static const postInsightsTitle = 'How your question is doing';
+  static const insightsOpened = 'Opened';
+  static const insightsSaves = 'Saves';
+  static const insightsLikes = 'Likes';
+  static const insightsAnswers = 'Answers';
+  static const insightsWeek = 'Opens, last 7 days';
+  static const insightsAudience = "Who's reading";
+  static const insightsAudienceSoon =
+      'Shown once 5 people have opened it, so no one can be picked out.';
+  static const insightsPremiumInvite =
+      "See who's reading by branch and how your question grows day by day.";
+  static const insightsSeePremium = 'Premium';
+  static const postInsightsPrivacy =
+      'Totals only, never names. Opens count people who have personalised feeds on.';
   static const profileSaved = 'Profile saved.';
   static const headlineLabel = 'Headline';
   static const bioLabel = 'About';
@@ -520,7 +588,7 @@ abstract final class AppStrings {
   static const premium = 'Premium';
   static const premiumTitle = 'Talk It Out Premium';
   static const premiumTagline =
-      'More tools for the groups you lead. Everything you use today stays free.';
+      'Your personal AI writing coach, daily digest, send later and more. Everything you use today stays free.';
   static const premiumPrice = '₹99';
   static const premiumPerMonth = 'per month';
   static const premiumSubscribe = 'Get Premium';
@@ -530,10 +598,137 @@ abstract final class AppStrings {
   static String premiumEnds(String date) => 'Premium ends on $date';
   static const premiumNoEnd = 'No end date';
   static const premiumThanks = 'Welcome to Premium. Thank you!';
+  // Free beta Premium (API.md 76).
+  // Resume to profile (Run 143).
+  static const resumeTitle = 'Fill your profile from your resume';
+  static const resumeSubtitle =
+      'Upload a PDF or Word file. You choose what gets added.';
+  static const resumeReading = 'Reading your resume…';
+  static const resumeReadingHint =
+      'This can take up to a minute. The file is not kept.';
+  static const resumeReviewTitle = 'What we found';
+  static const resumeReviewBody =
+      'Untick anything you do not want. Nothing is saved until you tap Add.';
+  static String resumeApply(int n) => n == 0
+      ? 'Nothing selected'
+      : 'Add $n ${n == 1 ? 'item' : 'items'} to my profile';
+  static String resumeAdded(int n) =>
+      'Added $n ${n == 1 ? 'item' : 'items'} to your profile.';
+  static const resumeNothingFound =
+      'We could not find profile details in that resume.';
+  static const resumeTooBig = 'Resumes must be 5 MB or smaller.';
+  static const resumePickFailed = 'Could not open the file picker.';
+  // Voice typing (Run 134).
+  static const voiceTyping = 'Voice typing';
+  static const voiceStarting = 'Getting the mic ready…';
+  static const voiceListening = 'Listening… speak now';
+  static const voiceTapToStop = 'tap the mic when you are done';
+  static const voiceTranscribing = 'Writing down your words…';
+  static const voiceTranscribingHint =
+      'This takes a few seconds. Your recording is deleted as soon as it is read.';
+  static const voiceDone = 'Check your words';
+  static const voiceEditHint = 'Fix anything that is wrong, then tap Insert.';
+  static const voiceDoneSpeaking = 'Done';
+  static const voiceNothingHeard =
+      "We didn't hear anything. Check your microphone and try again.";
+  static const voiceUnavailable = 'Microphone not available';
+  static const voiceUnavailableBody =
+      'Allow microphone access for Talk It Out (in the address bar or your phone settings), then try again.';
+  static const voiceError = "We didn't catch that. Tap the mic to try again.";
+  static const voiceErrorTitle = 'Voice typing stopped';
+  static const voiceHint =
+      'Say your message. Tap the mic when you are done. You can still edit it before sending.';
+  static const voiceInsert = 'Insert';
+  static const voiceStart = 'Start listening';
+  static const voiceStop = 'Stop listening';
+  static const voicePrivacy =
+      'Talk It Out turns your voice into text on its own server. The recording '
+      'is deleted straight away, and nothing is sent until you tap Send.';
+  // Premium for every member (Run 133, API.md 77-80).
+  static const coachTitle = 'Writing coach';
+  static const coachBody =
+      'See your message in four tones, then send the one that sounds like you. '
+      'It is still reviewed by the controller.';
+  static const coachAnonymous =
+      'Anonymous messages always use the default tone, so they cannot be traced to you.';
+  static const coachSendThis = 'Send this one';
+  static const coachWorking = 'Writing…';
+  static const coachFailed = 'The AI could not word this one.';
+  static const coachEmpty = 'Write a message first, then open the coach.';
+  static const toneLabels = {
+    'professional': 'Professional',
+    'direct': 'Direct',
+    'socratic': 'Curious',
+    'empathetic': 'Warm',
+  };
+  static const toneHints = {
+    'professional': 'Clear and neutral',
+    'direct': 'Short, asks for action',
+    'socratic': 'Asks a question',
+    'empathetic': 'Kind and supportive',
+  };
+  static const digestTitle = 'Your digest';
+  static const digestSubtitle = 'Everything new across your groups';
+  static const digestEmpty = 'All quiet. Nothing new in your groups today.';
+  static const digestToReview = 'to review';
+  static const digestNewMessages = 'new messages';
+  static const digestActiveGroups = 'active groups';
+  static const digestYourMessages = 'Your messages';
+  static const digestHighlights = 'Highlights';
+  static const digestQuestions = 'Open questions';
+  static const digestOpen = 'Open chat';
+  static const digestReview = 'Review now';
+  static const voiceTitle = 'Your voice';
+  static const voiceSubtitle = 'How your messages land. Only you can see this.';
+  static const voiceSent = 'Sent';
+  static const voiceAccepted = 'Accepted';
+  static const voiceRate = 'Approved';
+  static const voiceWait = 'Typical wait';
+  static const voiceMeaning = 'Meaning kept';
+  static const voiceAnonymous = 'Anonymous';
+  static const voiceWeeks = 'Last 8 weeks';
+  static const voiceGroups = 'Where you talk most';
+  static const voiceEmpty = 'Send your first message to see your stats.';
+  static const laterTitle = 'Scheduled & reminders';
+  static const laterScheduled = 'Scheduled messages';
+  static const laterReminders = 'Reminders';
+  static const laterNoScheduled =
+      'Nothing scheduled. Use the clock in a chat to send later.';
+  static const laterNoReminders =
+      'No reminders. Long-press a message and tap Remind me.';
+  static const scheduleTitle = 'Schedule send';
+  static const scheduleBody =
+      'It is sent at that time, then rewritten and reviewed like any message.';
+  static const scheduleDone =
+      'Scheduled. It will be sent for review at that time.';
+  static const scheduleCancel = 'Cancel';
+  static const scheduleCancelled = 'Scheduled message cancelled.';
+  static const remindMe = 'Remind me';
+  static const remindIn1h = 'In 1 hour';
+  static const remindTonight = 'This evening (8 PM)';
+  static const remindTomorrow = 'Tomorrow morning (9 AM)';
+  static const remindNextWeek = 'Next week';
+  static const remindDone = 'Reminder set.';
+  static const reminderNotification = 'Reminder: a message you saved';
+  static const scheduledSentNotification =
+      'Your scheduled message was sent for review';
+  static const premiumToolsTitle = 'Premium tools';
+  static const premiumUpsellTitle = 'This is a Premium feature';
+  static const premiumUpsellCta = 'See Premium';
+  static const premiumBetaTitle = 'Free during beta';
+  static String premiumBetaBody(int days) =>
+      'Try every Premium feature free for $days days. No payment and no card. '
+      'Once per account.';
+  static const premiumBetaStart = 'Start free beta';
+  static String premiumBetaStarted(String date) =>
+      'Premium is on, free until $date.';
+  static String premiumBetaUntil(String date) => 'Free beta until $date';
   static const premiumCancelled = 'No charge was made.';
   static const premiumFailed =
       'The store could not complete the purchase. Please try again.';
   static const premiumRestored = 'Purchases restored.';
+  static const premiumPaidSoon =
+      'Paid plans open soon. Until then, try Premium free in the beta.';
   static const premiumStoreUnavailable =
       'Get Premium in the Talk It Out app on iPhone or Android.';
   static const premiumFreeTitle = 'Free, always';
@@ -561,7 +756,8 @@ abstract final class AppStrings {
   static const chatThemePreviewOther = 'How is the release going?';
   static const chatThemePreviewMine = 'Nearly there, testing today.';
   static const promoTitle = 'Get Talk It Out Premium';
-  static const promoBody = 'Insights, templates, chat themes and more.';
+  static const promoBody =
+      'Writing coach, daily digest, send later and more. Free for 30 days.';
   static const sidebarGetPremium = 'Get Premium';
   static const sidebarPremium = 'Premium';
   static const planFreeCaption = 'Everything you need to talk it out.';
@@ -577,10 +773,18 @@ abstract final class AppStrings {
   ];
   static const planPremiumFeatures = [
     'Everything in Free',
+    'Writing coach: your message in four tones before you send',
+    'Daily digest: one summary of all your groups',
+    'Schedule send and message reminders',
+    'Your voice: private stats on how your messages land',
     'Group Insights for the groups you lead',
     'Group templates: retro, town hall, class feedback',
     'Chat themes: your own bubble colour and wallpaper',
     'Starred messages, saved to find later',
+    'Premium sticker packs: 18 die-cut stickers for your answers',
+    'See who viewed your profile, like LinkedIn',
+    'Pin your best post to the top of your profile, like X',
+    'Premium Labs: early access to new features and a vote on what comes next',
     'Premium badge next to your name in the feed',
     'Support an independent, privacy-first app',
   ];

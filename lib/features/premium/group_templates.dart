@@ -29,7 +29,7 @@ class GroupTemplates extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Flexible(
+            Flexible(
               child: Text(
                 AppStrings.templatesTitle,
                 style: TextStyle(
@@ -47,7 +47,7 @@ class GroupTemplates extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: Brand.accentBorder),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(

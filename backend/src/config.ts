@@ -70,6 +70,11 @@ export interface Config {
   razorpayPlanId: string;
   /** RevenueCat entitlement id that means Premium. */
   premiumEntitlementId: string;
+  /** Free beta Premium length in days (API.md 76). 0: the beta is off. */
+  premiumBetaDays: number;
+  /** Local assist service for voice typing and resume reading (API.md 81).
+   *  Empty: both answer 503 assist_off. */
+  assistUrl: string;
 }
 
 function parseMailTransport(env: NodeJS.ProcessEnv): Config['mailTransport'] {
@@ -100,6 +105,17 @@ function parseMailTransport(env: NodeJS.ProcessEnv): Config['mailTransport'] {
  */
 export function stubWorkerShouldRun(config: Config): boolean {
   return config.runStubWorker && config.pipelineMode === 'stub';
+}
+
+/** PREMIUM_BETA_DAYS: 0 turns the free beta off; default 30; at most 365. */
+function premiumBetaDays(env: NodeJS.ProcessEnv): number {
+  const raw = (env.PREMIUM_BETA_DAYS ?? '').trim();
+  if (raw === '') return 30;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 365) {
+    throw new Error('PREMIUM_BETA_DAYS must be a whole number from 0 to 365.');
+  }
+  return n;
 }
 
 function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
@@ -200,6 +216,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     razorpayWebhookSecret: (env.RAZORPAY_WEBHOOK_SECRET ?? '').trim(),
     razorpayPlanId: (env.RAZORPAY_PLAN_ID ?? '').trim(),
     premiumEntitlementId: (env.PREMIUM_ENTITLEMENT_ID ?? '').trim() || 'premium',
+    premiumBetaDays: premiumBetaDays(env),
+    assistUrl: (env.ASSIST_URL ?? 'http://127.0.0.1:8765').trim().replace(/\/+$/, ''),
     googleClientIds: (env.GOOGLE_CLIENT_ID ?? '')
       .split(',')
       .map((id) => id.trim())

@@ -139,7 +139,7 @@ class CatchUpSheet extends ConsumerWidget {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
           children: [
-            const Row(
+            Row(
               children: [
                 Icon(PhosphorIconsRegular.sparkle, size: 20, color: Brand.ink),
                 SizedBox(width: 8),
@@ -154,7 +154,7 @@ class CatchUpSheet extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'The points this group keeps coming back to, picked automatically. Names are never included.',
               style: TextStyle(
                 fontSize: 12.5,
@@ -172,10 +172,10 @@ class CatchUpSheet extends ConsumerWidget {
                 e is RepositoryException
                     ? e.message
                     : 'Could not make a summary right now.',
-                style: const TextStyle(color: Brand.inkSoft),
+                style: TextStyle(color: Brand.inkSoft),
               ),
               data: (s) => s.isEmpty
-                  ? const Text(
+                  ? Text(
                       'Not enough has been said yet to summarise. Check back after a few more messages.',
                       key: ValueKey('catch-up-empty'),
                       style: TextStyle(fontSize: 14, color: Brand.inkSoft),
@@ -185,7 +185,7 @@ class CatchUpSheet extends ConsumerWidget {
                       children: [
                         Text(
                           'From the last ${s.messageCount} messages',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Brand.inkSoft,
@@ -220,8 +220,8 @@ class CatchUpSheet extends ConsumerWidget {
                                     style: const TextStyle(fontSize: 12),
                                   ),
                                   visualDensity: VisualDensity.compact,
-                                  backgroundColor: Colors.white,
-                                  side: const BorderSide(color: Brand.border),
+                                  backgroundColor: Brand.card,
+                                  side: BorderSide(color: Brand.border),
                                 ),
                             ],
                           ),
@@ -263,11 +263,7 @@ class _Bullet extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.45,
-                color: Brand.ink,
-              ),
+              style: TextStyle(fontSize: 14, height: 1.45, color: Brand.ink),
             ),
           ),
         ],

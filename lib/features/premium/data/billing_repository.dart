@@ -20,6 +20,12 @@ abstract class BillingRepository {
   /// Web payments (`API.md` 75): whether Razorpay is set up on the server.
   Future<bool> razorpayEnabled();
 
+  /// Free beta Premium (`API.md` 76): whether this account can start it.
+  Future<BetaOffer> betaOffer();
+
+  /// Turns Premium on free for the beta's days, once per account.
+  Future<Entitlements> startBeta();
+
   /// Starts a ₹99 monthly Razorpay subscription for Checkout.
   Future<RazorpayCheckout> startRazorpay();
 
@@ -31,6 +37,16 @@ abstract class BillingRepository {
 }
 
 /// What Razorpay Checkout needs to open.
+/// The free beta Premium offer for this account (`API.md` 76).
+class BetaOffer {
+  const BetaOffer({required this.available, required this.days});
+
+  static const none = BetaOffer(available: false, days: 0);
+
+  final bool available;
+  final int days;
+}
+
 class RazorpayCheckout {
   const RazorpayCheckout({
     required this.keyId,
@@ -87,6 +103,22 @@ class ApiBillingRepository implements BillingRepository {
   });
 
   @override
+  Future<BetaOffer> betaOffer() => guardApi(() async {
+    final res = await _dio.get(Endpoints.billingBeta);
+    final data = res.data as Map<String, dynamic>;
+    return BetaOffer(
+      available: data['available'] == true,
+      days: (data['days'] as num?)?.toInt() ?? 0,
+    );
+  });
+
+  @override
+  Future<Entitlements> startBeta() => guardApi(() async {
+    final res = await _dio.post(Endpoints.billingBeta);
+    return Entitlements.fromJson(res.data as Map<String, dynamic>);
+  });
+
+  @override
   Future<bool> razorpayEnabled() => guardApi(() async {
     final res = await _dio.get(Endpoints.billingRazorpay);
     return (res.data as Map<String, dynamic>)['enabled'] == true;
@@ -130,6 +162,8 @@ class MockBillingRepository implements BillingRepository {
 
   final MockControls _controls;
   var _premium = false;
+  var _betaUsed = false;
+  DateTime? _betaEnds;
 
   /// Used by the demo store when someone subscribes.
   void grant() => _premium = true;
@@ -140,13 +174,36 @@ class MockBillingRepository implements BillingRepository {
     () => _premium
         ? Entitlements(
             premium: true,
-            status: 'active',
-            provider: 'manual',
-            expiresAt: DateTime.now().add(const Duration(days: 30)),
-            willRenew: true,
+            status: _betaEnds == null ? 'active' : 'cancelled',
+            provider: _betaEnds == null ? 'manual' : 'beta',
+            expiresAt:
+                _betaEnds ?? DateTime.now().add(const Duration(days: 30)),
+            willRenew: _betaEnds == null,
           )
         : Entitlements.free,
   );
+
+  @override
+  Future<BetaOffer> betaOffer() => runMock(
+    _controls,
+    () => BetaOffer(available: !_betaUsed && !_premium, days: 30),
+  );
+
+  @override
+  Future<Entitlements> startBeta() {
+    return runMock(_controls, () {
+      if (_betaUsed) {
+        throw const RepositoryException(
+          code: 'beta_used',
+          message: 'You have already used the free Premium beta.',
+        );
+      }
+      _betaUsed = true;
+      _premium = true;
+      _betaEnds = DateTime.now().add(const Duration(days: 30));
+      return null;
+    }).then((_) => entitlements());
+  }
 
   @override
   Future<Entitlements> sync() => entitlements();

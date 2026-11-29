@@ -741,3 +741,160 @@ Phones keep App Store / Google Play billing (API.md 71). The website pays with R
 - `POST /billing/razorpay/cancel` (auth) → entitlements: stops renewal at the end of the paid month (`status: cancelled`, `will_renew: false`). `404` without a web subscription.
 - `POST /billing/webhooks/razorpay` (Razorpay → server): `X-Razorpay-Signature` is HMAC-SHA256 of the raw body with `RAZORPAY_WEBHOOK_SECRET` (else `401`; `503` when unset). Each `X-Razorpay-Event-Id` is applied once. Subscription states: `active` → active, `pending` → grace, `cancelled` → cancelled until the period ends, `halted` / `completed` / `expired` → expired; `current_end` is the access end date.
 - Entitlements `provider` can now be `razorpay`. Migration `029_razorpay.sql` adds `subscriptions.external_id` (Razorpay's subscription id).
+
+### 76. Free beta Premium (no payment)
+Until payments can be taken, each account can turn Premium on for free, once, for `PREMIUM_BETA_DAYS` days (default 30; `0` turns the beta off). The server stays the only judge of Premium.
+- `GET /billing/beta` (auth) → `{available, days, used}`. `available` is false when the beta is off or this account already used it.
+- `POST /billing/beta` (auth) → `201` with the entitlements of endpoint 71 (`provider: "beta"`, `status: "cancelled"`, `will_renew: false`, `expires_at` = now + days). Errors: `503 beta_off`, `409 beta_used` (once per account, even after it ends), `409 already_premium`.
+- It is stored as a subscription with provider `beta` (migration 030). It never renews; a paid subscription (Razorpay, App Store, Google Play) takes over without any change.
+
+### 77. Writing coach (Premium)
+`POST /groups/:groupId/messages/preview` (endpoint 50) also takes an optional `tone`: `professional`, `direct`, `socratic` or `empathetic`. The coach asks for one preview per tone and sends the chosen one with the normal preview-send call, so it is still rewritten and still reviewed by the controller.
+- Response `202 {id, pipeline_status, rewritten_text: null, tone}`.
+- Errors:
+  - `402 premium_required` without Premium;
+  - `422 tone_anonymous` when `is_anonymous` is true. Anonymous messages always use the default tone, so their wording can never hint at who wrote them.
+- Sending a toned preview anonymously drops the tone and rewrites it again with the default. While that rewrite is running, the send returns `409 rewrite_in_progress`.
+- Stored as `raw_messages.preview_tone` (migration 031). The worker claim sends `coalesce(preview_tone, profile tone)` for named messages and `professional` for anonymous ones.
+
+### 78. Daily digest and Your voice (Premium)
+- `GET /me/digest?hours=24` (1 to 168 hours) → `{hours, generated_at, total_new_messages, active_groups, to_review, my_messages: {pending, accepted, rejected}, reminders_due, groups: [...]}`.
+  - Each group: `{group_id, agenda, role, new_messages, waiting_for_review, highlights, open_questions, key_topics, last_activity}`.
+  - It uses only published text (the extractive Catch up summary of endpoint 63) and never names a sender.
+  - `waiting_for_review` is a number only for groups the caller controls; otherwise it is `null`.
+- `GET /me/stats` → `{sent, accepted, rejected, pending, anonymous, acceptance_rate, median_wait_minutes, meaning_kept, rewrite_tone, weeks: [{week_start, sent, accepted}] (8 Monday-start UTC weeks), groups: [{group_id, agenda, sent, accepted}]}`.
+  - Counts only the caller's own messages (previews excluded).
+- Both return `402 premium_required` without Premium.
+
+### 79. Schedule send (Premium)
+- `POST /groups/:groupId/messages/scheduled` `{text, is_anonymous, send_at}` → `201 {id, group_id, group_agenda, text, is_anonymous, send_at, status: "scheduled"}`.
+  - `send_at` is ISO 8601 with an offset. It must be more than 30 s ahead and within 30 days (`422`).
+  - Contributors only (`403` for controllers, `404` for unknown groups). Premium (`402`). At most 50 scheduled messages per member (`429 too_many_scheduled`).
+- `GET /me/scheduled` → `{items}` (still scheduled, soonest first). `DELETE /me/scheduled/:id` → `204` (`404` once sent).
+- Every 30 s a background sweep turns due rows into normal pending messages: a rewrite job, a `message_pending_review` notification to the controller, and a `scheduled_sent` notification to the author. Nothing is published directly. If the author left the group or became its controller, the row becomes `failed` and nothing is sent.
+
+### 80. Reminders (Premium)
+- `POST /groups/:groupId/messages/:messageId/remind` `{remind_at}` → `201 {id, group_id, group_agenda, message_id, text, remind_at}`.
+  - Members only. The message is a published one. Setting it again moves the reminder (one per message). Premium (`402`). At most 100 open reminders (`429 too_many_reminders`).
+- `GET /me/reminders` → `{items}` with the published text (what the group already sees). `DELETE /me/reminders/:id` → `204`.
+- When due, the sweep adds a `reminder` notification (`ref_id` = the published message, with `group_id`) if the member is still in the group, then marks the reminder done.
+- New notification types (migration 031): `reminder` and `scheduled_sent`. Older apps show them as a generic notification.
+
+### 81. Voice typing and resume reading (free)
+Both run on the **local assist service** (`pipeline/talkitout_pipeline/assist_server.py`, `127.0.0.1:8765`, the worker's `X-Pipeline-Key`). The backend relays the bytes to it and keeps no NLP logic. Nothing is stored or logged: no audio, transcript, resume or text read from one. `ASSIST_URL` (default `http://127.0.0.1:8765`) points the backend at it; empty turns both endpoints off (`503 assist_off`). If the service is not running, they return `503 assist_unavailable`.
+- `POST /me/transcribe?language=en|hi|ta|te|bn|mr|kn|ml|ne|auto&hints=kn,en` (Malayalam and Nepali added in Run 153; `hints` and `detected` in Run 154): multipart field `file` with the audio (webm, ogg, m4a, mp4, wav or mp3; max 10 MB, at most 40 per member per 10 minutes) → `200 {text, language, seconds}`. Speech-to-text uses faster-whisper "small" (int8, CPU), loaded on first use and unloaded after 5 idle minutes. The app puts the text in the message box; it is sent, rewritten and reviewed like typed text.
+- `POST /me/resume`: multipart field `file` with a PDF or DOCX (max 5 MB, checked by its first bytes, at most 6 per member per hour) → `200 {headline, bio, location, skills[], experiences[{title, company, location, start_date, end_date, is_current, description}], educations[{school, degree, field_of_study, start_year, end_year}]}`.
+  - The text is read with pypdf or python-docx (up to 8 pages / 14,000 characters) and structured by the local model.
+  - Only facts that appear in the resume are kept: a skill, company or school the model invents is dropped.
+  - Dates match endpoints 29–30.
+  - These are **suggestions**: the app shows them ticked, the member unticks what they do not want, and only the ticked items are saved through endpoints 28–30. Existing entries are never overwritten unless the member ticks a "Replaces …" item.
+  - Errors: `415 unsupported_media_type`; `422 no_text` (for example a scanned image), `422 model_output`, `422 unsupported_file`.
+
+### 82. Post labels (free)
+- Every post has `kind`: `discussion` (default), `doubt`, `help`, `collab` or `work` (migration 032). The app shows it as a coloured label.
+- `POST /posts` and `PATCH /posts/:postId` accept an optional `kind`. An unknown value gets `422`.
+- `GET /posts?kind=` and `GET /feed/for-you?kind=` return only that label. Older apps that send no `kind` get every post.
+- The app treats an unknown `kind` from the server as `discussion`.
+- A post created without `kind` gets a best guess from its text (Run 148, `src/nlp/postKind.ts`): words about jobs or internships → `work`; teaming up or hackathons → `collab`; "stuck", "error" or "help" → `help`; any question → `doubt`; otherwise `discussion`. Migration 033 applied the same rules once to posts that were still `discussion`.
+
+### 83. Interests in your own words (free)
+- `PUT /me/interests` also takes `custom: string[]` (up to 15 phrases, 2–40 characters each, case-insensitive duplicates dropped, typed order kept). Omitting `custom` leaves the stored phrases as they are. `GET /me/interests` returns `custom`.
+- These phrases count toward the 3-interest minimum in the app.
+- **Merging (Run 148):** a phrase is stored under the spelling other people already use when it means the same thing.
+  - Case, spacing, punctuation and plurals never matter, so "cars", "Cars" and "car" are one interest.
+  - Small typos merge when they start with the same letter. For short words this means one missing or extra letter only, so "crs" joins "cars" but "cat" never joins "car". 5–8 letters allow one edit; longer phrases allow two.
+  - When a rare typo (used by fewer than 3 people) meets a better, longer spelling, the typo is renamed for everyone.
+  - A phrase that names a built-in interest ("startup") becomes that interest instead.
+- `GET /me/interests` also returns `popular: [{label, users}]`: own-words interests shared by at least 3 people (spellings merged), minus the caller's own, most used first, up to 20. The app shows them as "Popular with others", added with one tap.
+- For You uses them for taste (weight 0.8). A post that contains every word of a phrase gets a boost, and its reason reads "Because you follow <phrase>".
+
+### 84. Find people and the verified tick (free)
+- `GET /users/discover?q=&branch=&tech=&near=&limit=` → `{my_branch, my_city, branches[{id,label}], tech[{id,label}], items[{id, name, handle, headline, avatar_url, premium, branch, branch_label, school, location, skills, tech, post_count, near, reason}]}`.
+  - The branch comes from the person's field of study, and their tech from their skills, headline and field. Both are matched on whole words.
+  - Ranking: same branch as the caller first, then the tech asked for, tech in common, shared interests, posts, and Premium.
+  - Run 148: the same city as the caller (the part of the location before the first comma; Bengaluru = Bangalore and similar aliases) adds a lift and "Near you: <city>"; the same college adds "Same college". `near=1` keeps only people in the caller's city. The starter-questions account is not listed.
+  - `branch=mine` means the caller's own branch. `tech` is comma-separated and every listed tech must match. People blocked in either direction are left out.
+- `GET /users/:userId/profile` also returns `premium` (the blue verified tick) and `post_count`.
+- Premium members show the tick on feed posts, profiles and Find people.
+  - Their posts get a small boost in For You.
+  - The tick is never shown in group chats or on anonymous messages.
+
+### 85. Safety pipeline, auto labels and bans (Run 149, free)
+- Every post, post edit, answer, Labs idea, group message, rewrite preview, controller message and poll passes a safety check (`src/nlp/safety.ts`) **before it is stored**. A refused text gets `422 content_blocked` with a human message; nothing is saved or logged.
+  - **Refused with a strike:** hate speech, threats, scams (asking for OTPs, PINs or fees for jobs, lotteries, "double your money"), spam (bought followers, "DM me for price", 3+ links, repeated words), sexual solicitation, and promotion of harmful things (selling drugs or weapons, betting apps, leaked papers, fake certificates, hacking accounts).
+  - **Refused without a strike:** bad words and insults aimed at a person (in posts and answers). Group messages keep them, because the AI rewrite and the controller already handle tone there.
+  - **Never refused:** talk of self-harm. The assist answer says `self_harm: true` with a support line.
+  - Posting the same text twice in a day is refused as spam; more than 10 posts an hour gets `429`.
+- **Strikes** (`user_strikes`: category and place only, never the text) add points over 90 days. A serious one is 3 points; spam or community reports are 2. 3+ points suspend the account for 24 hours, 6+ for 7 days, and 9+ ban it for good (all sessions end). Five distinct reports on one post, answer or account give its author a strike.
+  - While suspended or banned, every authenticated call and login gets `403 account_suspended` or `403 account_banned`.
+- `POST /posts/assist {title?, content}` → `{kind, confidence, topic, blocked, message, self_harm}`. This is the label (0–1 confidence), the topic suggestion and the safety verdict while typing; nothing is stored.
+- **Labels** are scored, not first-match: weighted phrases, with the title counting 1.5×. The kinds are `discussion`, `doubt`, `help`, `collab`, `work`, `resource`, `feedback`, `event`, `idea` and `other`. A post created without `kind` gets the top label.
+- **Topics** add `career`, `academics`, `projects`, `ai_ml`, `startups`, `design`, `campus`, `wellbeing` and `other`. With `topic: "other"`, `topic_label` (2–40 characters, the author's own words) is required and returned on the post.
+- Each post's `author` now also carries `avatar_url` and `username` (only a handle the person chose).
+
+### 86. Reporting (free)
+- `POST /users/:userId/report {reason}` reports an account. The reason is `spam`, `harassment`, `hate`, `fake`, `harmful` or `other`; the response is 204. You cannot report yourself (422).
+- `POST /posts/:postId/comments/:commentId/report` now takes an optional `{reason}` (the same reasons as post reports; `other` by default).
+
+### 87. Accept all (controller, user decision Run 149)
+- `POST /messages/accept-all {group_id}` → `{accepted, still_pending}`. Every pending message in the group whose rewrite is ready is published oldest first, exactly as Accept does (only the rewrite; anonymous stays anonymous). Messages still being rewritten, or whose sender left the group, stay in the queue. Only the group's controller may call it (403 otherwise).
+- Controllers already post their own messages without a rewrite: `POST /groups/:groupId/messages/controller` (announcements, always named).
+
+### 88. Profile views and pinned post (Premium)
+- Viewing someone's profile records one view per viewer per day. `GET /users/me/profile-views` → `{count, locked, viewers[{id, name, handle, headline, avatar_url, viewed_at}]}`. Everyone gets the 30-day count; the names need Premium (`locked: false`).
+- `PUT /users/me/pinned-post {post_id|null}` (Premium, your own post only) pins a post. `GET /users/:id/posts` lists the pinned post first and returns `pinned_post_id`; the profile GET returns it too.
+
+### 89. Premium Labs
+- `GET /labs/ideas` → `{premium, items[{id, title, detail, status, votes, voted, mine}]}`. Status is `in_labs` (early access now), `planned`, `idea` or `shipped`.
+- `POST /labs/ideas {title, detail?}` (Premium, up to 3 a day, safety-checked) → 201. `POST` or `DELETE /labs/ideas/:id/vote` (Premium).
+
+### 90. Stickers (Premium)
+- A sticker is an answer whose whole text is `:sticker:<pack>.<id>:`. The app draws it as a sticker, and the server accepts it only from Premium members (`403 premium_required`).
+
+### 81a. Voice typing quality (Run 154)
+- `hints`: up to 3 languages this person used recently (most recent first; unknown codes are dropped). Response adds `detected: true` when the language was chosen automatically; `language` is the one the text is written in.
+- Auto-detect: Whisper's own guess, then, when it is unsure (confidence below −0.07 or language probability below 0.8, or a language outside the list), its close neighbours (Tamil/Kannada/Telugu/Malayalam; Hindi/Marathi/Nepali) or the person's hints are scored on the first 6 seconds and the clearest wins (switching needs a 0.05 margin). A guess that is one of the person's own languages is trusted at once.
+- Writing: each language gets a short punctuated example sentence as Whisper's prompt (proper sentence marks, including the Hindi and Nepali danda). English is then punctuated by the local model with one worked example, and the result is kept only if every word is unchanged (word-level similarity of 0.92 or more). Repeated phrases are removed.
+- Nothing is stored; the app keeps the last recording in memory only, so a wrong language can be fixed by reading the same recording again.
+
+
+### 85a. Neural labels, tone and caution (Run 156, free)
+- `POST /posts/assist` now also asks the local assist service's neural engine (`POST /analyze`, 2.5 s limit) and combines it with the rules (`src/nlp/ensemble.ts`). The response adds `topic_confidence` (0–1 or null), `tone` (`neutral`, `positive`, `frustrated`, `anxious` or null), `caution` (a gentle message when the wording may hurt someone, or null) and `engine` (`neural` or `rules`). When the engine is off or slow, the rules answer alone, exactly as before.
+- How it decides: few-shot classifiers on multilingual sentence embeddings (MiniLM, 50+ languages) for label, topic and tone, plus a toxicity model (MiniLMv2-toxic-jigsaw: toxic, severe_toxic, obscene, threat, insult, identity_hate) and meaning-based matching against abusive examples. Each label gets a weighted vote (network 0.6, rules 0.4, or 0.15 when the rules only fell back to `discussion`).
+- `caution` is advisory: it never blocks a post and never gives a strike. Blocks and strikes still come only from the precise rules in section 85 and from upheld reports.
+- `POST /posts/similar` adds meaning-based matches (cosine 0.62 or more over the 300 newest visible posts) to the word-based ones; each item keeps the best of the two scores.
+
+### 91. Rephrase a draft (Run 156, free)
+- `POST /posts/rephrase {title?, content, style}` → `{title, content, style, similarity, unchanged}`. `style` is `clear` (default), `friendly`, `concise` or `professional`; `content` is at most 2,000 characters.
+- The local language model writes the suggestion; it is returned only if it means the same as the draft (sentence-embedding cosine 0.78 or more), keeps every number and any negation, and is not abusive. Otherwise the model gets one corrected try, then `422 meaning_changed` (or `unsafe_output`) with a human message.
+- 30 a member per 10 minutes (`429`); `503 assist_unavailable` when the helper is not running. Nothing is stored or logged.
+
+### 92. Translate (Run 156, free)
+- `POST /posts/translate {text, target?}` → `{text, target, unchanged}`. `target` is `en` (default) or `hi`; `text` is at most 4,000 characters. Hinglish (Hindi in Latin letters) is translated too. Numbers must survive and the meaning must match (multilingual cosine 0.6 or more).
+- Answers are cached in memory by a hash of the text, so a popular post is translated once. 60 a member per 10 minutes on new text.
+
+### 93. Answers in brief (Run 156, free)
+- `GET /posts/:postId/summary` → `{points[], answers_used, total_answers}`: 2 to 4 short points summing up the answers (best answer and most-upvoted first, up to 30), from 3 answers on (`422 too_few_answers` before). Stickers and one- or two-word answers are skipped.
+- Names are never sent to the model or written in the summary. Every point must be grounded in the answers (embedding check) and not abusive. Cached until the answers change.
+
+### 94. Trending (Run 156, free)
+- `GET /posts/trending` → `{phrases[{text, posts, score}], topics[{id, posts, change}]}`: what the feed talks about this week, compared with the three weeks before (burst score `(recent + 1) / (baseline per week + 1) × ln(1 + recent)`, with a small boost for likes and answers).
+- A phrase is a word or a pair of truly adjacent words (no stop word between them). It needs at least two posts by at least two different people. The same text posted again counts once, and phrases from the same posts are shown once, as the most specific one. Phrases the safety rules would block never trend. Posts past the report-hide threshold do not count.
+- Computed for everyone at most every 10 minutes (the same answer for all members).
+
+### 95. Helpful points and top helpers (Run 156, free)
+- `GET /users/:id/profile` adds `helpful_points` (upvotes on their answers from other people, plus 5 for each answer chosen as best by someone else's question) and `best_answers`.
+- `GET /posts/top-helpers` → `{items[{id, name, handle, avatar_url, points, is_me}]}`: up to 10 people with the most points earned in the last 7 days. Suspended, banned and blocked people are left out. Feed answers are always named (the answer box needs the "Answer with my name" consent), so nothing anonymous is ever counted.
+
+### 96. Answer photos (Run 158)
+- Every answer's `author` now carries `avatar_url` (the answerer's profile photo, or null), like a question's author, in `GET /posts/:id/comments`, `POST /posts/:id/comments` and answer edits.
+
+### 97. Question insights (Run 159; counts free, details Premium)
+- `GET /posts/:postId/insights` (the question's author only, `403` otherwise) → `{views, saves, likes, answers, premium, views_by_day, audience}`. `views` and `saves` count other people who opened or saved it; opens are recorded only for people with personalisation on (`POST /posts/:id/signals`).
+- With Premium: `views_by_day` is `[{day: "YYYY-MM-DD", views}]` for the last 7 days, and `audience` is `{total, groups: [{label, people}]}`, readers by branch (from their education). Only groups of 3 or more people are named; smaller ones are merged into "Other"; no breakdown until 5 people have opened it. Never names. Without Premium both are `null`.
+
+### 98. Muted words (Run 159, app only, free)
+- Settings → Muted words: words or phrases (up to 50, 40 characters each) that hide matching questions from the feed and search. Matching is whole word or phrase, any script. Kept only on the device; the server is not told.
+
+### 99. Questions are final once posted (Run 160, the user's rule)
+- `PATCH /posts/:postId` now always answers `403 question_locked` ("Questions can't be edited once they're posted. You can delete it and ask again.") for the author, and `403 forbidden` for anyone else; `404` when the question does not exist. Title, details, topic and label cannot change. Deleting (`DELETE /posts/:postId`) is unchanged. Answers can still be edited.

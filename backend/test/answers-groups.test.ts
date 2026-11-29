@@ -79,16 +79,18 @@ describe('answers: votes, best answer, follow, edits (API 65, 66)', () => {
     expect((await api.get(app, '/notifications/unread-count', helper.token)).body.count).toBe(1);
   });
 
-  it('authors edit questions and answers, marked as edited', async () => {
+  it('questions are final once posted; authors edit answers, marked as edited', async () => {
     const app = testApp();
     const asker = await registerUser(app, 'Asker', 'a@example.com');
     const helper = await registerUser(app, 'Helper', 'h@example.com');
     const q = await api.post(app, '/posts', asker.token, { title: 'Old title', content: 'Old text' });
     expect((await req(app, 'patch', `/posts/${q.body.id}`, helper.token, { title: 'Hacked' })).status).toBe(403);
-    expect((await req(app, 'patch', `/posts/${q.body.id}`, asker.token, {})).status).toBe(422);
-    const edited = await req(app, 'patch', `/posts/${q.body.id}`, asker.token, { title: 'New title' });
-    expect(edited.body).toMatchObject({ title: 'New title', content: 'Old text' });
-    expect(edited.body.edited_at).not.toBeNull();
+    // Run 160 (the user's rule): the asker cannot edit either.
+    const locked = await req(app, 'patch', `/posts/${q.body.id}`, asker.token, { title: 'New title' });
+    expect(locked.status).toBe(403);
+    expect(locked.body.error.code).toBe('question_locked');
+    const unchanged = await api.get(app, `/posts/${q.body.id}`, asker.token);
+    expect(unchanged.body).toMatchObject({ title: 'Old title', content: 'Old text', edited_at: null });
     const ans = await api.post(app, `/posts/${q.body.id}/comments`, helper.token, { content: 'v1' });
     expect((await req(app, 'patch', `/posts/${q.body.id}/comments/${ans.body.id}`, asker.token, { content: 'x' })).status).toBe(403);
     const fixed = await req(app, 'patch', `/posts/${q.body.id}/comments/${ans.body.id}`, helper.token, { content: 'v2' });

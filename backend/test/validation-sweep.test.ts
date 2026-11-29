@@ -185,6 +185,11 @@ describe('migrations', () => {
       '027_rewrite_reasons.sql',
       '028_more_notifications.sql',
       '029_razorpay.sql',
+      '030_premium_beta.sql',
+      '031_member_premium.sql',
+      '032_labels_people.sql',
+      '033_label_backfill.sql',
+      '034_safety_labels_premium.sql',
     ]);
   });
 });

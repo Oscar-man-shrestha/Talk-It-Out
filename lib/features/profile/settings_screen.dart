@@ -46,7 +46,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         title: const Text('Settings'),
         leading: IconButton(
           tooltip: 'Back',
-          icon: const Icon(PhosphorIconsRegular.caretLeft),
+          icon: const BackDisc(),
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/profile'),
         ),
@@ -66,6 +66,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const PremiumProfileCard(),
           const SizedBox(height: 10),
           const PremiumToolsCard(),
+          const SizedBox(height: 22),
+
+          const _SettingsSectionLabel('Appearance'),
+          const _AppearancePicker(),
           const SizedBox(height: 22),
 
           const _SettingsSectionLabel('Preferences'),
@@ -89,12 +93,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: 'Default Tone Target',
                 subtitle:
                     '${_ProfileScreenState._tones[profile.toneIndex]} · named messages only',
-                trailing: const Icon(
+                trailing: Icon(
                   PhosphorIconsRegular.slidersHorizontal,
                   size: 16,
                   color: _kTextSecondary,
                 ),
                 onTap: () => ref.read(userProfileProvider.notifier).cycleTone(),
+              ),
+              _PreferenceTile(
+                key: const ValueKey('settings-muted-words'),
+                icon: PhosphorIconsRegular.eyeSlash,
+                title: AppStrings.mutedWordsTitle,
+                subtitle: AppStrings.mutedWordsCount(
+                  ref.watch(mutedWordsProvider).length,
+                ),
+                trailing: const _SettingsChevron(),
+                onTap: () => showMutedWords(context),
+              ),
+              _PreferenceTile(
+                key: const ValueKey('settings-tour'),
+                icon: PhosphorIconsRegular.compass,
+                title: 'Take the quick tour',
+                subtitle: 'A one-minute guide to groups, the feed and safety.',
+                trailing: const _SettingsChevron(),
+                onTap: () {
+                  ref.read(quickTourProvider.notifier).request();
+                  context.go('/groups');
+                },
               ),
               _PreferenceTile(
                 key: const ValueKey('profile-blocked'),
@@ -158,7 +183,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: Icons.favorite_outline,
                 title: 'Invite friends to Talk It Out',
                 subtitle: 'Safer conversations need more people in them.',
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.ios_share,
                   size: 16,
                   color: _kTextSecondary,
@@ -205,11 +230,11 @@ class _SettingsAccountHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
     return Material(
-      color: Colors.white,
+      color: Brand.card,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Surfaces.radius),
-        side: const BorderSide(color: Brand.border),
+        side: BorderSide(color: Brand.border),
       ),
       child: InkWell(
         key: const ValueKey('settings-open-profile'),
@@ -220,15 +245,15 @@ class _SettingsAccountHeader extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: Brand.ink,
+                backgroundColor: Brand.accent,
                 backgroundImage: avatarUrl == null
                     ? null
                     : NetworkImage(avatarUrl!),
                 child: avatarUrl == null
                     ? Text(
                         initial,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: Brand.onAccent,
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
@@ -244,7 +269,7 @@ class _SettingsAccountHeader extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: Brand.ink,
@@ -255,13 +280,10 @@ class _SettingsAccountHeader extends StatelessWidget {
                         email,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Brand.inkSoft,
-                        ),
+                        style: TextStyle(fontSize: 13, color: Brand.inkSoft),
                       ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'View profile',
                       style: TextStyle(
                         fontSize: 12.5,
@@ -289,14 +311,15 @@ class _SettingsSectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
       child: Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: Brand.inkSoft,
+        text,
+        style: TextStyle(
+          fontSize: 17,
+          height: 24 / 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+          color: Brand.ink,
         ),
       ),
     );
@@ -312,16 +335,16 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: Brand.card,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Surfaces.radius),
-        side: const BorderSide(color: Brand.border),
+        side: BorderSide(color: Brand.border),
       ),
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: Brand.border),
+            if (i > 0) Divider(height: 1, color: Brand.border),
             children[i],
           ],
         ],
@@ -335,10 +358,48 @@ class _SettingsChevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
+    return Icon(
       PhosphorIconsRegular.caretRight,
       size: 14,
       color: Brand.inkFaint,
+    );
+  }
+}
+
+/// Light, Dark or System (Run 149).
+class _AppearancePicker extends ConsumerWidget {
+  const _AppearancePicker();
+
+  static const _icons = {
+    AppearanceMode.system: PhosphorIconsRegular.circleHalf,
+    AppearanceMode.light: PhosphorIconsRegular.sun,
+    AppearanceMode.dark: PhosphorIconsRegular.moon,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(appearanceProvider);
+    return _SettingsGroup(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: SegmentedButton<AppearanceMode>(
+            key: const ValueKey('appearance-picker'),
+            segments: [
+              for (final m in AppearanceMode.values)
+                ButtonSegment(
+                  value: m,
+                  icon: Icon(_icons[m], size: 16),
+                  label: Text(m.label),
+                ),
+            ],
+            selected: {mode},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) =>
+                ref.read(appearanceProvider.notifier).choose(s.first),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -162,7 +162,7 @@ describe('interests and For You (API 54, 55)', () => {
     const put = await api.put(app, '/users/me/interests', me.token, {
       interests: ['career_growth', 'wellbeing', 'career_growth'],
     });
-    expect(put.body).toEqual({ interests: ['career_growth', 'wellbeing'], chosen: true });
+    expect(put.body).toEqual({ interests: ['career_growth', 'wellbeing'], custom: [], chosen: true });
     const skipped = await registerUser(app, 'Skip', 's@example.com');
     await api.put(app, '/users/me/interests', skipped.token, { interests: [] });
     expect((await api.get(app, '/users/me/interests', skipped.token)).body.chosen).toBe(true);

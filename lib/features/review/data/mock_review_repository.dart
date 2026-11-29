@@ -167,6 +167,28 @@ class MockReviewRepository implements ReviewRepository {
   }
 
   @override
+  Future<int> acceptAll(String groupId) async {
+    final ready = [
+      for (final m in _messages)
+        if (m.groupId == groupId &&
+            m.status == MessageStatus.pending &&
+            m.pipelineStatus == PipelineStatus.done &&
+            (m.rewrittenText ?? '').trim().isNotEmpty)
+          m.id,
+    ];
+    var accepted = 0;
+    for (final id in ready) {
+      try {
+        await accept(id);
+        accepted += 1;
+      } on RepositoryException {
+        // Decided meanwhile: skip it.
+      }
+    }
+    return accepted;
+  }
+
+  @override
   Future<AcceptResult> accept(String messageId) {
     return runMock(_controls, () {
       final message = _requireById(messageId);

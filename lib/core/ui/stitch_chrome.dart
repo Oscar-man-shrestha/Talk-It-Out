@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
+import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/page_padding.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 
@@ -28,13 +29,10 @@ class StitchPageHeader extends StatelessWidget implements PreferredSizeWidget {
     // room next to the actions (as messaging apps do).
     final showLogo = leading == null || screenWidth >= 600;
 
-    // The compact black bar shared by inner screens (Run 125).
+    // The clean editorial bar from the Stitch export (Run 132).
     return Material(
-      color: const Color(0xFF0A0A0A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-      ),
-      clipBehavior: Clip.antiAlias,
+      color: Brand.card,
+      shape: Border(bottom: BorderSide(color: Brand.border)),
       child: SafeArea(
         bottom: false,
         // The bar has a fixed height; very large text would not fit in it.
@@ -46,7 +44,7 @@ class StitchPageHeader extends StatelessWidget implements PreferredSizeWidget {
               padding: EdgeInsets.symmetric(horizontal: hPad),
               child: IconButtonTheme(
                 data: IconButtonThemeData(
-                  style: IconButton.styleFrom(foregroundColor: Colors.white),
+                  style: IconButton.styleFrom(foregroundColor: Brand.ink),
                 ),
                 child: Row(
                   children: [
@@ -57,13 +55,13 @@ class StitchPageHeader extends StatelessWidget implements PreferredSizeWidget {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Brand.accent,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           PhosphorIconsFill.usersThree,
                           size: 18,
-                          color: Color(0xFF0A0A0A),
+                          color: Brand.onAccent,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -84,9 +82,7 @@ class StitchPageHeader extends StatelessWidget implements PreferredSizeWidget {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.8,
-                                    color: emphasizePageTitle
-                                        ? Colors.white60
-                                        : Colors.white,
+                                    color: Brand.inkSoft,
                                   ),
                                 ),
                               ),
@@ -94,8 +90,8 @@ class StitchPageHeader extends StatelessWidget implements PreferredSizeWidget {
                               Container(
                                 width: 6,
                                 height: 6,
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
+                                decoration: BoxDecoration(
+                                  color: Brand.accent,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -106,12 +102,10 @@ class StitchPageHeader extends StatelessWidget implements PreferredSizeWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: emphasizePageTitle ? 16 : 14,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: emphasizePageTitle ? -0.2 : 0,
-                              color: emphasizePageTitle
-                                  ? Colors.white
-                                  : Colors.white70,
+                              fontSize: emphasizePageTitle ? 18 : 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              color: Brand.ink,
                             ),
                           ),
                         ],

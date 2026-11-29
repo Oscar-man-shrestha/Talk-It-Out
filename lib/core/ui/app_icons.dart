@@ -7,6 +7,115 @@ import 'package:flutter/widgets.dart';
 // used directly. Generated from phosphor_flutter 2.1.0 code points (Run 119).
 
 abstract final class PhosphorIconsRegular {
+  // Writing help, celebrations and helpers (Run 156).
+  static const arrowsClockwise = IconData(
+    0xe094,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const translate = IconData(
+    0xe4a2,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const listBullets = IconData(
+    0xe2f2,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const confetti = IconData(
+    0xe81a,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const trophy = IconData(
+    0xe67e,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const fire = IconData(
+    0xe242,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const medal = IconData(
+    0xe320,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const handHeart = IconData(
+    0xe810,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const lightning = IconData(
+    0xe2de,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  // Run 145.
+  static const crop = IconData(
+    0xe1d4,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const funnel = IconData(
+    0xe266,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const handshake = IconData(
+    0xe582,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const lifebuoy = IconData(
+    0xe63a,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  // Voice typing (Run 134).
+  static const microphone = IconData(
+    0xe326,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const microphoneSlash = IconData(
+    0xe328,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const waveform = IconData(
+    0xe802,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  // Added in Run 133 (Premium for every member).
+  static const alarm = IconData(
+    0xe006,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const chartLineUp = IconData(
+    0xe156,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const clock = IconData(
+    0xe19a,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const newspaperClipping = IconData(
+    0xe346,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const paperPlaneRight = IconData(
+    0xe396,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
   static const arrowBendUpLeft = IconData(
     0xe024,
     fontFamily: 'PhosphorRegular',
@@ -372,6 +481,22 @@ abstract final class PhosphorIconsRegular {
     fontPackage: 'phosphor_flutter',
   );
 
+  // Find people (Run 148).
+  static const deviceMobile = IconData(
+    0xe1e0,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const cloud = IconData(
+    0xe1aa,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const article = IconData(
+    0xe0a8,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
   static const sparkle = IconData(
     0xe6a2,
     fontFamily: 'PhosphorRegular',
@@ -508,9 +633,144 @@ abstract final class PhosphorIconsRegular {
     fontFamily: 'PhosphorRegular',
     fontPackage: 'phosphor_flutter',
   );
+
+  static const books = IconData(
+    0xe758,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const bookOpen = IconData(
+    0xe0e6,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const chatCenteredText = IconData(
+    0xe166,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const calendarDots = IconData(
+    0xe7b4,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const rocketLaunch = IconData(
+    0xe3fe,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const brain = IconData(
+    0xe74e,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const heart = IconData(
+    0xe2a8,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const buildings = IconData(
+    0xe102,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const dotsThreeCircle = IconData(
+    0xe200,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const sticker = IconData(
+    0xe5ac,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const flask = IconData(
+    0xe79e,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const moon = IconData(
+    0xe330,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const sun = IconData(
+    0xe472,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const caretUp = IconData(
+    0xe13c,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+
+  static const circleHalf = IconData(
+    0xe18c,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const userFocus = IconData(
+    0xe6fc,
+    fontFamily: 'PhosphorRegular',
+    fontPackage: 'phosphor_flutter',
+  );
 }
 
 abstract final class PhosphorIconsFill {
+  // Sidebar and chat composer (Run 160).
+  static const image = IconData(
+    0xe2ca,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const magnifyingGlass = IconData(
+    0xe30c,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const dotsThreeCircle = IconData(
+    0xe200,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  // Celebrations and helpers (Run 156).
+  static const confetti = IconData(
+    0xe81a,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const trophy = IconData(
+    0xe67e,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const fire = IconData(
+    0xe242,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const medal = IconData(
+    0xe320,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const lightning = IconData(
+    0xe2de,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const sparkle = IconData(
+    0xe6a2,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  // Voice typing (Run 134).
+  static const microphone = IconData(
+    0xe326,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
   static const star = IconData(
     0xe46a,
     fontFamily: 'PhosphorFill',
@@ -601,6 +861,22 @@ abstract final class PhosphorIconsFill {
 
   static const sealCheck = IconData(
     0xe606,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+
+  static const sticker = IconData(
+    0xe5ac,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const moon = IconData(
+    0xe330,
+    fontFamily: 'PhosphorFill',
+    fontPackage: 'phosphor_flutter',
+  );
+  static const sun = IconData(
+    0xe472,
     fontFamily: 'PhosphorFill',
     fontPackage: 'phosphor_flutter',
   );

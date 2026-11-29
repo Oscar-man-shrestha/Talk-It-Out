@@ -10,14 +10,14 @@ import 'package:talk_it_out/features/auth/auth_frame.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 
 // Stitch Monochrome Precision tokens
-const _kPrimary = Brand.accent;
-const _kSurface = Brand.card;
-const _kSurfaceMuted = Brand.muted;
-const _kSurfaceSubtle = Brand.canvas;
-const _kBorderSubtle = Brand.border;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kSurfaceSubtle => Brand.canvas;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 const _kEmerald = Color(0xFF10B981);
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -124,15 +124,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     alignment: Alignment.center,
-                                    child: const Icon(
+                                    child: Icon(
                                       PhosphorIconsFill.chatCircle,
                                       size: 15,
-                                      color: Colors.white,
+                                      color: Brand.onAccent,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Flexible(
-                                    child: const Text(
+                                    child: Text(
                                       'Talk It Out',
                                       style: TextStyle(
                                         fontSize: 16,
@@ -166,7 +166,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 5),
-                                  const Text(
+                                  Text(
                                     'PRIVATE BY DESIGN',
                                     style: TextStyle(
                                       fontSize: 10,
@@ -183,7 +183,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         const SizedBox(height: 20),
 
                         // Main Title & Subtitle
-                        const Text(
+                        Text(
                           'Create your account',
                           style: TextStyle(
                             fontSize: 24,
@@ -193,7 +193,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           'Thoughtful group conversations, refined together.',
                           style: TextStyle(
                             fontSize: 13,
@@ -204,7 +204,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                         // Form Fields
                         // 1. Full Name
-                        const Row(
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
@@ -233,11 +233,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           ),
                           child: TextField(
                             controller: _name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               color: _kTextPrimary,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               prefixIcon: Icon(
                                 PhosphorIconsRegular.user,
                                 size: 18,
@@ -259,7 +259,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         const SizedBox(height: 14),
 
                         // 2. Work or Personal Email
-                        const Text(
+                        Text(
                           'Email',
                           style: TextStyle(
                             fontSize: 12,
@@ -278,19 +278,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
                             onChanged: (_) => setState(() {}),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               color: _kTextPrimary,
                             ),
                             decoration: InputDecoration(
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 PhosphorIconsRegular.at,
                                 size: 18,
                                 color: _kTextTertiary,
                               ),
                               // Only once the address looks like an email.
                               suffixIcon: _looksLikeEmail(_email.text)
-                                  ? const Icon(
+                                  ? Icon(
                                       PhosphorIconsFill.checkCircle,
                                       size: 16,
                                       color: _kTextPrimary,
@@ -312,7 +312,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         const SizedBox(height: 14),
 
                         // 3. Password
-                        const Row(
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
@@ -342,12 +342,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           child: TextField(
                             controller: _password,
                             obscureText: _obscurePassword,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               color: _kTextPrimary,
                             ),
                             decoration: InputDecoration(
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 PhosphorIconsRegular.lockSimple,
                                 size: 18,
                                 color: _kTextTertiary,
@@ -365,7 +365,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 ),
                               ),
                               hintText: 'At least 8 characters',
-                              hintStyle: const TextStyle(
+                              hintStyle: TextStyle(
                                 fontSize: 13,
                                 color: _kTextTertiary,
                               ),
@@ -380,7 +380,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         const SizedBox(height: 14),
 
                         // 4. Confirm Password
-                        const Text(
+                        Text(
                           'Confirm Password',
                           style: TextStyle(
                             fontSize: 12,
@@ -398,12 +398,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           child: TextField(
                             controller: _confirmPassword,
                             obscureText: _obscureConfirm,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               color: _kTextPrimary,
                             ),
                             decoration: InputDecoration(
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.lock_clock_outlined,
                                 size: 18,
                                 color: _kTextTertiary,
@@ -421,7 +421,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 ),
                               ),
                               hintText: 'Type it again',
-                              hintStyle: const TextStyle(
+                              hintStyle: TextStyle(
                                 fontSize: 13,
                                 color: _kTextTertiary,
                               ),
@@ -466,7 +466,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                       crossAxisAlignment:
                                           WrapCrossAlignment.center,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'I am 18+ and agree to the ',
                                           style: TextStyle(
                                             fontSize: 12,
@@ -478,7 +478,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                           key: const ValueKey('register-terms'),
                                           onTap: () =>
                                               context.push('/legal/terms'),
-                                          child: const Text(
+                                          child: Text(
                                             'Terms',
                                             style: TextStyle(
                                               fontSize: 12,
@@ -489,7 +489,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                             ),
                                           ),
                                         ),
-                                        const Text(
+                                        Text(
                                           ' and ',
                                           style: TextStyle(
                                             fontSize: 12,
@@ -503,7 +503,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                           ),
                                           onTap: () =>
                                               context.push('/legal/privacy'),
-                                          child: const Text(
+                                          child: Text(
                                             'Privacy Policy',
                                             style: TextStyle(
                                               fontSize: 12,
@@ -523,14 +523,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                           width: 14,
                                           height: 14,
                                           alignment: Alignment.center,
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.shield,
                                             size: 12,
                                             color: _kPrimary,
                                           ),
                                         ),
                                         const SizedBox(width: 4),
-                                        const Expanded(
+                                        Expanded(
                                           child: Text(
                                             'Anonymous to the group, visible to the controller',
                                             style: TextStyle(
@@ -552,10 +552,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           const SizedBox(height: 10),
                           Text(
                             _error!,
-                            style: const TextStyle(
-                              color: Color(0xFFBA1A1A),
-                              fontSize: 12,
-                            ),
+                            style: TextStyle(color: Brand.danger, fontSize: 12),
                           ),
                         ],
                         const SizedBox(height: 18),
@@ -567,18 +564,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             onPressed: _busy ? null : _submit,
                             style: FilledButton.styleFrom(
                               backgroundColor: _kPrimary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: Brand.onAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),
                             child: _busy
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: Brand.onAccent,
                                     ),
                                   )
                                 : const Row(
@@ -611,7 +608,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Text(
+                            Text(
                               'Already have an account? ',
                               style: TextStyle(
                                 fontSize: 13,
@@ -620,7 +617,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             GestureDetector(
                               onTap: () => context.go('/login'),
-                              child: const Text(
+                              child: Text(
                                 'Sign in',
                                 style: TextStyle(
                                   fontSize: 13,
@@ -634,7 +631,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         const SizedBox(height: 16),
 
                         // Footer note (true statements only).
-                        const Row(
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
-import 'package:talk_it_out/features/feed/data/post.dart';
 
 /// Edits one piece of text (an answer). Returns the new text, or null.
 Future<String?> showEditTextSheet(
@@ -20,28 +19,6 @@ Future<String?> showEditTextSheet(
       title: title,
       fields: [_Field('Text', initial, maxLength, 6)],
       onSave: (values) => values[0],
-    ),
-  );
-}
-
-typedef QuestionEdit = ({String title, String content});
-
-/// Edits a question's title and details. Returns the edit, or null.
-Future<QuestionEdit?> showEditQuestionSheet(BuildContext context, Post post) {
-  return showModalBottomSheet<QuestionEdit>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Brand.canvas,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (_) => _EditSheet(
-      title: 'Edit your question',
-      fields: [
-        _Field('Question', post.title ?? '', 150, 2),
-        _Field('Details', post.content, 5000, 6),
-      ],
-      onSave: (values) => (title: values[0], content: values[1]),
     ),
   );
 }
@@ -107,14 +84,14 @@ class _EditSheetState<T> extends State<_EditSheet<T>> {
             children: [
               Text(
                 widget.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                   color: Brand.ink,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Edits are marked as edited so readers know it changed.',
                 style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
               ),
@@ -148,7 +125,9 @@ class _EditSheetState<T> extends State<_EditSheet<T>> {
                     child: FilledButton(
                       key: const ValueKey('edit-save'),
                       onPressed: _save,
-                      style: FilledButton.styleFrom(backgroundColor: Brand.ink),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Brand.accent,
+                      ),
                       child: const Text('Save'),
                     ),
                   ),

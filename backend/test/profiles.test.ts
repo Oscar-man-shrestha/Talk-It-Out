@@ -32,7 +32,7 @@ describe('profiles', () => {
 
     const own = await api.get(app, '/users/me/profile', priya.token);
     expect(own.status).toBe(200);
-    expect(Object.keys(own.body).sort()).toEqual(['educations', 'experiences', 'user']);
+    expect(Object.keys(own.body).sort()).toEqual(['best_answers', 'educations', 'experiences', 'helpful_points', 'pinned_post_id', 'post_count', 'premium', 'user']);
     expect(own.body.user).toMatchObject({
       id: priya.id,
       name: 'Priya',

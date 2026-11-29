@@ -12,14 +12,14 @@ import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 
 // Stitch Monochrome Precision design tokens (same as the login screen).
-const _kPrimary = Brand.accent;
-const _kSurfaceMuted = Brand.muted;
-const _kBorderSubtle = Brand.border;
-const _kBorderStrong = Brand.borderStrong;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
-const _kError = Color(0xFFBA1A1A);
+Color get _kPrimary => Brand.accent;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kBorderSubtle => Brand.border;
+Color get _kBorderStrong => Brand.borderStrong;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
+Color get _kError => Brand.danger;
 
 enum _Step { email, code, password }
 
@@ -201,7 +201,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               child: Container(
                 width: 48,
                 height: 48,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: _kPrimary,
                   shape: BoxShape.circle,
                 ),
@@ -211,7 +211,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     _Step.code => Icons.mark_email_unread_outlined,
                     _Step.password => Icons.key_outlined,
                   },
-                  color: Colors.white,
+                  color: Brand.onAccent,
                   size: 24,
                 ),
               ),
@@ -223,7 +223,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               AppStrings.resetStep(stepNumber),
               key: const ValueKey('reset-step'),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.2,
@@ -234,7 +234,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.5,
@@ -245,7 +245,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             Text(
               intro,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: _kTextSecondary,
                 height: 1.35,
@@ -258,7 +258,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               Text(
                 _error!,
                 key: const ValueKey('reset-error'),
-                style: const TextStyle(
+                style: TextStyle(
                   color: _kError,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -294,18 +294,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       },
                 style: FilledButton.styleFrom(
                   backgroundColor: _kPrimary,
-                  foregroundColor: Colors.white,
+                  foregroundColor: Brand.onAccent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 child: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Brand.onAccent,
                         ),
                       )
                     : Text(
@@ -354,7 +354,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       ? AppStrings.resetMockHint
                       : AppStrings.resetCheckSpam,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: _kTextTertiary),
+                  style: TextStyle(fontSize: 12, color: _kTextTertiary),
                 ),
               ),
           ],
@@ -561,7 +561,7 @@ class _CodeBoxesState extends State<_CodeBoxes> {
                       ),
                       child: Text(
                         i < text.length ? text[i] : '',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
                           color: _kTextPrimary,
@@ -617,7 +617,7 @@ class _Label extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
           color: _kTextPrimary,
@@ -670,10 +670,10 @@ class _Field extends StatelessWidget {
         autofillHints: autofillHints,
         onSubmitted: onSubmitted,
         onChanged: onChanged,
-        style: const TextStyle(fontSize: 13, color: _kTextPrimary),
+        style: TextStyle(fontSize: 13, color: _kTextPrimary),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: const TextStyle(fontSize: 13, color: _kTextTertiary),
+          hintStyle: TextStyle(fontSize: 13, color: _kTextTertiary),
           prefixIcon: Icon(icon, size: 18, color: _kTextTertiary),
           suffixIcon: suffix,
           border: InputBorder.none,

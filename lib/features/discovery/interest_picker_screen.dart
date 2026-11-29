@@ -24,13 +24,44 @@ class InterestPickerScreen extends ConsumerStatefulWidget {
 
 class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
   Set<String>? _picked;
+  List<String>? _custom;
+  final _customField = TextEditingController();
   var _saving = false;
   var _query = '';
+
+  @override
+  void dispose() {
+    _customField.dispose();
+    super.dispose();
+  }
+
+  void _addCustom([String? phrase]) {
+    var text = (phrase ?? _customField.text).trim().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    final list = _custom ?? [];
+    if (text.length < 2 || text.length > 40 || list.length >= 15) return;
+    final key = interestKey(text);
+    if (list.any((x) => interestKey(x) == key)) {
+      _customField.clear();
+      return;
+    }
+    // Take the shared spelling when it is one of the popular ones.
+    final popular = ref.read(interestsProvider).value?.popular ?? const [];
+    for (final p in popular) {
+      if (interestKey(p.label) == key) text = p.label;
+    }
+    setState(() {
+      _custom = [...list, text];
+      _customField.clear();
+    });
+  }
 
   Future<void> _save(List<String> picked) async {
     setState(() => _saving = true);
     try {
-      await ref.read(interestsProvider.notifier).save(picked);
+      await ref.read(interestsProvider.notifier).save(picked, custom: _custom);
       if (!mounted) return;
       final router = GoRouter.maybeOf(context);
       if (router == null) {
@@ -53,9 +84,10 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
     final state = ref.watch(interestsProvider);
     final data = state.value;
     final picked = _picked ??= data == null ? null : {...data.picked};
+    final custom = _custom ??= data == null ? null : [...data.custom];
     final width = MediaQuery.sizeOf(context).width;
     final side = width > 760 ? (width - 680) / 2 : 20.0;
-    final count = picked?.length ?? 0;
+    final count = (picked?.length ?? 0) + (custom?.length ?? 0);
     final q = _query.trim().toLowerCase();
     final shown = data == null
         ? const <InterestOption>[]
@@ -79,9 +111,12 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
             TextButton(
               key: const ValueKey('interests-skip'),
               onPressed: _saving ? null : () => _save(const []),
-              child: const Text(
+              child: Text(
                 'Skip',
-                style: TextStyle(color: Colors.white70),
+                style: TextStyle(
+                  color: Brand.inkSoft,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
         ],
@@ -92,7 +127,7 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'Could not load topics.',
                           style: TextStyle(color: Brand.inkSoft),
                         ),
@@ -109,7 +144,7 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
               children: [
                 Text(
                   widget.firstRun ? 'What are you into?' : 'Your interests',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.6,
@@ -120,7 +155,7 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                 Text(
                   'Pick ${InterestPickerScreen.minimum} or more. Your For You feed '
                   'starts from these and learns from the questions you like and answer.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     height: 1.4,
                     color: Brand.inkSoft,
@@ -130,26 +165,26 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                 TextField(
                   key: const ValueKey('interests-search'),
                   onChanged: (v) => setState(() => _query = v),
-                  style: const TextStyle(fontSize: 14.5, color: Brand.ink),
+                  style: TextStyle(fontSize: 14.5, color: Brand.ink),
                   decoration: InputDecoration(
                     hintText: 'Search topics',
-                    hintStyle: const TextStyle(color: Brand.inkFaint),
-                    prefixIcon: const Icon(
+                    hintStyle: TextStyle(color: Brand.inkFaint),
+                    prefixIcon: Icon(
                       PhosphorIconsRegular.magnifyingGlass,
                       size: 18,
                       color: Brand.inkSoft,
                     ),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: Brand.card,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 13),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(color: Brand.border),
+                      borderSide: BorderSide(color: Brand.border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(color: Brand.border),
+                      borderSide: BorderSide(color: Brand.border),
                     ),
                   ),
                 ),
@@ -160,7 +195,7 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                     child: Text(
                       'No topic matches "$_query".',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Brand.inkSoft),
+                      style: TextStyle(color: Brand.inkSoft),
                     ),
                   )
                 else
@@ -180,15 +215,103 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                         ),
                     ],
                   ),
+                const SizedBox(height: 22),
+                Text(
+                  'Add your own',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Brand.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Anything not in the list: "Rust", "GATE prep", "robotics". '
+                  'For You looks for it in posts.',
+                  style: TextStyle(fontSize: 13, color: Brand.inkSoft),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('interests-custom'),
+                        controller: _customField,
+                        maxLength: 40,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _addCustom(),
+                        decoration: InputDecoration(
+                          hintText: 'Type an interest',
+                          counterText: '',
+                          filled: true,
+                          fillColor: Brand.card,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 13,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide(color: Brand.border),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(999),
+                            borderSide: BorderSide(color: Brand.border),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: const ValueKey('interests-custom-add'),
+                      onPressed: _addCustom,
+                      child: const Text('Add'),
+                    ),
+                  ],
+                ),
+                _PopularRow(
+                  popular: [
+                    for (final p in data.popular)
+                      if (!(custom ?? const <String>[]).any(
+                        (c) => interestKey(c) == interestKey(p.label),
+                      ))
+                        p,
+                  ],
+                  onAdd: _addCustom,
+                ),
+                if (custom != null && custom.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final c in custom)
+                        InputChip(
+                          key: ValueKey('interest-custom-$c'),
+                          label: Text(c),
+                          backgroundColor: Brand.accent,
+                          labelStyle: TextStyle(
+                            color: Brand.onAccent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          deleteIconColor: Brand.card,
+                          shape: const StadiumBorder(),
+                          side: BorderSide.none,
+                          onDeleted: () =>
+                              setState(() => _custom = [...custom]..remove(c)),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 18),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Brand.card,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: Brand.border),
                   ),
-                  child: const Row(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Icon(
@@ -223,7 +346,7 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                     Expanded(
                       child: Text(
                         count == 0 ? 'None picked' : '$count picked',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                           color: Brand.ink,
@@ -236,8 +359,8 @@ class _InterestPickerScreenState extends ConsumerState<InterestPickerScreen> {
                           ? null
                           : () => _save(picked!.toList()),
                       style: FilledButton.styleFrom(
-                        backgroundColor: Brand.ink,
-                        foregroundColor: Colors.white,
+                        backgroundColor: Brand.accent,
+                        foregroundColor: Brand.onAccent,
                         disabledBackgroundColor: Brand.muted,
                         disabledForegroundColor: Brand.inkSoft,
                         minimumSize: const Size(160, 50),
@@ -274,14 +397,14 @@ class _InterestChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : Brand.ink;
+    final fg = selected ? Brand.card : Brand.ink;
     return Semantics(
       button: true,
       selected: selected,
       label: option.label,
       excludeSemantics: true,
       child: Material(
-        color: selected ? Brand.ink : Colors.white,
+        color: selected ? Brand.ink : Brand.card,
         shape: StadiumBorder(
           side: BorderSide(color: selected ? Brand.ink : Brand.border),
         ),
@@ -314,6 +437,61 @@ class _InterestChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Popular with others": own-words interests many people typed (merged
+/// across spellings), one tap to add (Run 148).
+class _PopularRow extends StatelessWidget {
+  const _PopularRow({required this.popular, required this.onAdd});
+  final List<PopularInterest> popular;
+  final void Function(String) onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    if (popular.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Popular with others',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Brand.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final p in popular)
+                ActionChip(
+                  key: ValueKey('interest-popular-${p.label}'),
+                  avatar: Icon(
+                    PhosphorIconsRegular.plus,
+                    size: 14,
+                    color: Brand.ink,
+                  ),
+                  label: Text('${p.label} · ${p.users}'),
+                  tooltip: '${p.users} people follow ${p.label}',
+                  backgroundColor: Brand.card,
+                  shape: const StadiumBorder(),
+                  side: BorderSide(color: Brand.border),
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Brand.ink,
+                  ),
+                  onPressed: () => onAdd(p.label),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

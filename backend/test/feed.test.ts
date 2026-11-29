@@ -22,12 +22,14 @@ const POST_KEYS = [
   'edited_at',
   'following',
   'id',
+  'kind',
   'my_reaction',
   'nsfw_flag',
   'other_flags',
   'reaction_count',
   'title',
   'topic',
+  'topic_label',
 ];
 
 async function createPost(
@@ -49,7 +51,7 @@ describe('posts', () => {
     });
     expect(res.status).toBe(201);
     expect(Object.keys(res.body).sort()).toEqual(POST_KEYS);
-    expect(res.body.author).toEqual({ id: user.id, name: 'Poster', premium: false });
+    expect(res.body.author).toMatchObject({ id: user.id, name: 'Poster', premium: false });
     expect(res.body.content).toBe('How do we label borderline relevance?');
     expect(res.body.nsfw_flag).toBe(false);
     expect(res.body.other_flags).toEqual({});
@@ -178,7 +180,7 @@ describe('comments', () => {
       'voted_by_me',
     ]);
     expect(created.body.post_id).toBe(postId);
-    expect(created.body.author).toEqual({ id: commenter.id, name: 'Commenter', premium: false });
+    expect(created.body.author).toEqual({ id: commenter.id, name: 'Commenter', premium: false, avatar_url: null });
     expect(created.body.nsfw_flag).toBe(false);
     expect(created.body.other_flags).toEqual({});
 

@@ -63,7 +63,7 @@ class MembersScreen extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text('$name was removed from the group.'),
-          backgroundColor: Brand.ink,
+          backgroundColor: Brand.accent,
         ),
       );
     }
@@ -109,9 +109,9 @@ class MembersScreen extends ConsumerWidget {
       ref.invalidate(groupsProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('You left the group.'),
-            backgroundColor: Brand.ink,
+            backgroundColor: Brand.accent,
           ),
         );
         context.go('/groups');
@@ -145,7 +145,7 @@ class MembersScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(32),
             child: Text(
               AppStrings.membersTitle,
-              style: TextStyle(color: isDark ? Brand.inkSoft : Brand.inkSoft),
+              style: TextStyle(color: Brand.inkSoft),
             ),
           ),
         ),
@@ -155,15 +155,13 @@ class MembersScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF18181B) : Brand.muted,
+                color: Brand.muted,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isDark ? const Color(0x24FFFFFF) : Brand.border,
-                ),
+                border: Border.all(color: Brand.border),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.groups_rounded, color: Brand.ink, size: 20),
+                  Icon(Icons.groups_rounded, color: Brand.ink, size: 20),
                   const SizedBox(width: 10),
                   Text(
                     '${items.length} ${items.length == 1 ? "Member" : "Members"}',
@@ -177,15 +175,15 @@ class MembersScreen extends ConsumerWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Brand.ink,
+                        color: Brand.accent,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text(
+                      child: Text(
                         'YOU ARE THE CONTROLLER',
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: Brand.onAccent,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -202,8 +200,8 @@ class MembersScreen extends ConsumerWidget {
                   icon: const Icon(PhosphorIconsRegular.userPlus, size: 16),
                   label: const Text('Invite members'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Brand.ink,
-                    foregroundColor: Colors.white,
+                    backgroundColor: Brand.accent,
+                    foregroundColor: Brand.onAccent,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -243,7 +241,7 @@ class MembersScreen extends ConsumerWidget {
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF18181B) : Colors.white,
+                  color: Brand.card,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isDark
@@ -262,7 +260,7 @@ class MembersScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: member.role == GroupRole.controller
                               ? Brand.ink
-                              : Colors.white,
+                              : Brand.card,
                           shape: BoxShape.circle,
                           border: Border.all(color: Brand.ink),
                         ),
@@ -273,7 +271,7 @@ class MembersScreen extends ConsumerWidget {
                                 : '?',
                             style: TextStyle(
                               color: member.role == GroupRole.controller
-                                  ? Colors.white
+                                  ? Brand.onAccent
                                   : Brand.ink,
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
@@ -299,7 +297,7 @@ class MembersScreen extends ConsumerWidget {
                             ),
                           ),
                           if (member.role == GroupRole.controller)
-                            const Text(
+                            Text(
                               'Reviews every message before it is shared',
                               style: TextStyle(
                                 fontSize: 11,
@@ -326,7 +324,7 @@ class MembersScreen extends ConsumerWidget {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: member.role == GroupRole.controller
-                              ? Colors.white
+                              ? Brand.onAccent
                               : Brand.ink,
                         ),
                       ),
@@ -446,7 +444,7 @@ class _PendingInvitations extends ConsumerWidget {
           ),
           FilledButton(
             key: const ValueKey('confirm-cancel-invitation'),
-            style: FilledButton.styleFrom(backgroundColor: Brand.ink),
+            style: FilledButton.styleFrom(backgroundColor: Brand.accent),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Cancel invitation'),
           ),
@@ -460,7 +458,7 @@ class _PendingInvitations extends ConsumerWidget {
       ref.invalidate(groupInvitationsProvider(groupId));
       messenger.showSnackBar(
         SnackBar(
-          backgroundColor: Brand.ink,
+          backgroundColor: Brand.accent,
           content: Text('Invitation to ${inv.name} cancelled.'),
         ),
       );
@@ -483,14 +481,14 @@ class _PendingInvitations extends ConsumerWidget {
         children: [
           Text(
             'Invited (${pending.length})',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: Brand.ink,
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'They join after they accept.',
             style: TextStyle(fontSize: 12, color: Brand.inkSoft),
           ),
@@ -505,7 +503,7 @@ class _PendingInvitations extends ConsumerWidget {
                     backgroundColor: Brand.accentSoft,
                     child: Text(
                       inv.name.isEmpty ? '?' : inv.name[0].toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Brand.accentInk,
                         fontWeight: FontWeight.w700,
                       ),
@@ -520,7 +518,7 @@ class _PendingInvitations extends ConsumerWidget {
                   ),
                   Text(
                     'Invited ${relativeTime(inv.createdAt)}',
-                    style: const TextStyle(fontSize: 12, color: Brand.inkSoft),
+                    style: TextStyle(fontSize: 12, color: Brand.inkSoft),
                   ),
                   TextButton(
                     key: ValueKey('cancel-invitation-${inv.id}'),

@@ -2,6 +2,8 @@
     <!-- The app talks to the Talk It Out API. Without this a release build
          cannot reach the server (debug builds get it automatically). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Voice typing (Run 134): the microphone, only while the mic button is held open. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="Talk It Out"
         android:name="${applicationName}"

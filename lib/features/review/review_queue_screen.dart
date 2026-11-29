@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:talk_it_out/core/ui/celebrate.dart';
+import 'package:talk_it_out/core/ui/motion.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/core/errors/repository_exception.dart';
 import 'package:talk_it_out/core/models/enums.dart';
@@ -11,19 +13,20 @@ import 'package:talk_it_out/core/widgets/async_body.dart';
 import 'package:talk_it_out/features/groups/group_providers.dart';
 import 'package:talk_it_out/features/review/data/raw_message.dart';
 import 'package:talk_it_out/features/review/review_providers.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/features/review/moderation_notes.dart';
 
 // Stitch Monochrome Precision tokens
-const _kPrimary = Brand.accent;
-const _kSurface = Brand.card;
-const _kSurfaceMuted = Brand.muted;
-const _kSurfaceSubtle = Brand.canvas;
-const _kBorderSubtle = Brand.border;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kSurfaceSubtle => Brand.canvas;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 
 class ReviewQueueScreen extends ConsumerStatefulWidget {
   const ReviewQueueScreen({required this.groupId, super.key});
@@ -39,6 +42,61 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
   double _relevanceThreshold = 70.0;
   int _anonymityFilter = 0; // 0: All, 1: Anonymous Only, 2: Named Only
   String _priorityMode = 'Normal FIFO';
+  var _acceptingAll = false;
+
+  /// Accept all (Run 149): asks first, then publishes every ready rewrite.
+  Future<void> _acceptAll(int ready) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('accept-all-dialog'),
+        title: Text(
+          ready == 1
+              ? 'Accept the 1 ready message?'
+              : 'Accept all $ready ready messages?',
+        ),
+        content: const Text(
+          'Each rewrite is published to the group exactly as shown in the queue. Messages still being rewritten stay in the queue. Anonymous messages stay anonymous.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('accept-all-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Accept all'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    Haptics.decide();
+    setState(() => _acceptingAll = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final n = await ref
+          .read(reviewRepositoryProvider)
+          .acceptAll(widget.groupId);
+      ref.invalidate(reviewQueueProvider(widget.groupId));
+      ref.invalidate(reviewCountsProvider(widget.groupId));
+      ref.invalidate(reviewHistoryProvider);
+      ref.invalidate(groupMessagesProvider(widget.groupId));
+      if (n > 0 && mounted) Celebrate.burst(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            n == 1 ? '1 message published.' : '$n messages published.',
+          ),
+        ),
+      );
+    } on RepositoryException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _acceptingAll = false);
+    }
+  }
 
   void _openFilterModal() {
     double tempThreshold = _relevanceThreshold;
@@ -69,7 +127,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(
                             PhosphorIconsRegular.slidersHorizontal,
@@ -88,7 +146,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                         ],
                       ),
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           PhosphorIconsRegular.x,
                           size: 20,
                           color: _kTextSecondary,
@@ -103,7 +161,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'Mark messages under this relevance',
                         style: TextStyle(
                           fontSize: 12,
@@ -118,12 +176,12 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: _kSurfaceMuted,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: _kBorderSubtle),
                         ),
                         child: Text(
                           '> ${tempThreshold.toInt()}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: _kTextPrimary,
@@ -146,7 +204,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                   const SizedBox(height: 12),
 
                   // Anonymity Type Filter
-                  const Text(
+                  Text(
                     'Sender',
                     style: TextStyle(
                       fontSize: 12,
@@ -193,7 +251,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: tempAnon == entry.$1
-                                        ? Colors.white
+                                        ? Brand.onAccent
                                         : _kTextSecondary,
                                   ),
                                 ),
@@ -206,7 +264,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                   const SizedBox(height: 16),
 
                   // Priority Sorting
-                  const Text(
+                  Text(
                     'Order',
                     style: TextStyle(
                       fontSize: 12,
@@ -226,11 +284,8 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                       child: DropdownButton<String>(
                         value: tempPriority,
                         isExpanded: true,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: _kTextPrimary,
-                        ),
-                        icon: const Icon(
+                        style: TextStyle(fontSize: 13, color: _kTextPrimary),
+                        icon: Icon(
                           PhosphorIconsRegular.caretDown,
                           size: 18,
                           color: _kTextSecondary,
@@ -269,7 +324,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: _kBorderSubtle),
+                            side: BorderSide(color: _kBorderSubtle),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -282,7 +337,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                               tempPriority = 'Normal FIFO';
                             });
                           },
-                          child: const Text(
+                          child: Text(
                             'Reset',
                             style: TextStyle(
                               fontSize: 13,
@@ -317,12 +372,12 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                               ),
                             );
                           },
-                          child: const Text(
+                          child: Text(
                             'Apply Filters',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: Brand.onAccent,
                             ),
                           ),
                         ),
@@ -420,9 +475,9 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF0A0A0A),
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: Brand.card,
+            border: Border(bottom: BorderSide(color: Brand.border)),
           ),
           child: SafeArea(
             bottom: false,
@@ -433,49 +488,57 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(
-                      PhosphorIconsRegular.caretLeft,
-                      size: 18,
-                      color: Colors.white,
-                    ),
+                    icon: const BackDisc(),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: 4),
-                  const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'TALK IT OUT',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: Colors.white70,
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'TALK IT OUT',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: Brand.inkSoft,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Review queue',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                          color: Colors.white,
+                        Text(
+                          'Review queue',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: Brand.ink,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const Spacer(),
+                  if (_activeTab == 0 && ready > 0)
+                    _AcceptAllButton(
+                      count: ready,
+                      busy: _acceptingAll,
+                      compact: isMobile,
+                      onPressed: () => _acceptAll(ready),
+                    ),
                   PopupMenuButton<String>(
                     tooltip: 'Queue options',
-                    icon: const Icon(
+                    icon: Icon(
                       PhosphorIconsRegular.dotsThreeVertical,
                       size: 20,
-                      color: Colors.white70,
+                      color: Brand.inkSoft,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
-                      side: const BorderSide(color: _kBorderSubtle),
+                      side: BorderSide(color: _kBorderSubtle),
                     ),
                     color: _kSurface,
                     elevation: 3,
@@ -490,7 +553,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                         ),
                       );
                     },
-                    itemBuilder: (ctx) => const [
+                    itemBuilder: (ctx) => [
                       PopupMenuItem(
                         value: 'health',
                         height: 36,
@@ -538,7 +601,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: _kPrimary,
                           shape: BoxShape.circle,
                         ),
@@ -548,7 +611,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                         child: Text(
                           groupAgenda.toUpperCase(),
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
@@ -568,7 +631,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                     color: _kSurfaceMuted,
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.sensors, size: 12, color: _kTextPrimary),
@@ -608,7 +671,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                             Flexible(
                               child: Text(
                                 '${pending.length} awaiting moderation',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   color: _kTextPrimary,
@@ -623,14 +686,14 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: _kPrimary,
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(999),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'ACTIVE',
                                 style: TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                                  color: Brand.onAccent,
                                 ),
                               ),
                             ),
@@ -652,7 +715,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                             ),
                             const SizedBox(width: 4),
                             Flexible(
-                              child: const Text(
+                              child: Text(
                                 '•',
                                 style: TextStyle(color: _kTextTertiary),
                               ),
@@ -704,7 +767,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                             color:
                                 _relevanceThreshold != 70.0 ||
                                     _anonymityFilter != 0
-                                ? Colors.white
+                                ? Brand.onAccent
                                 : _kTextPrimary,
                           ),
                           const SizedBox(width: 5),
@@ -716,7 +779,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                               color:
                                   _relevanceThreshold != 70.0 ||
                                       _anonymityFilter != 0
-                                  ? Colors.white
+                                  ? Brand.onAccent
                                   : _kTextPrimary,
                             ),
                           ),
@@ -726,8 +789,8 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                             Container(
                               width: 6,
                               height: 6,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
+                              decoration: BoxDecoration(
+                                color: Brand.card,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -808,10 +871,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
                         : _activeTab == 1
                         ? AppStrings.reviewNoneApproved
                         : AppStrings.reviewNoneRejected,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: _kTextSecondary,
-                    ),
+                    style: TextStyle(fontSize: 12, color: _kTextSecondary),
                   ),
                 ),
               ),
@@ -859,7 +919,7 @@ class _ReviewQueueScreenState extends ConsumerState<ReviewQueueScreen> {
 
             const SizedBox(height: 10),
             // Bottom Tip Indicator (matches HTML 3)
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.swipe, size: 16, color: _kTextTertiary),
@@ -910,7 +970,7 @@ class _FilterPill extends StatelessWidget {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
-                color: selected ? Colors.white : _kTextSecondary,
+                color: selected ? Brand.onAccent : _kTextSecondary,
               ),
             ),
             const SizedBox(width: 6),
@@ -918,7 +978,7 @@ class _FilterPill extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
                 color: selected
-                    ? Colors.white.withValues(alpha: 0.25)
+                    ? Brand.card.withValues(alpha: 0.25)
                     : _kSurface,
                 borderRadius: BorderRadius.circular(999),
               ),
@@ -927,7 +987,7 @@ class _FilterPill extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : _kTextSecondary,
+                  color: selected ? Brand.onAccent : _kTextSecondary,
                 ),
               ),
             ),
@@ -1005,16 +1065,16 @@ class _QueueCard extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: isAnon
-                        ? const Icon(
+                        ? Icon(
                             Icons.visibility_off,
                             size: 13,
-                            color: Colors.white,
+                            color: Brand.onAccent,
                           )
                         : Text(
                             message.senderName.isNotEmpty
                                 ? message.senderName[0].toUpperCase()
                                 : '?',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: _kTextPrimary,
@@ -1025,7 +1085,7 @@ class _QueueCard extends StatelessWidget {
                   Flexible(
                     child: Text(
                       senderTitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _kTextPrimary,
@@ -1036,10 +1096,7 @@ class _QueueCard extends StatelessWidget {
                   Flexible(
                     child: Text(
                       formatWhen(message.createdAt),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: _kTextTertiary,
-                      ),
+                      style: TextStyle(fontSize: 11, color: _kTextTertiary),
                     ),
                   ),
                 ],
@@ -1053,7 +1110,7 @@ class _QueueCard extends StatelessWidget {
                 ),
                 child: Text(
                   relevance,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: _kTextPrimary,
@@ -1075,7 +1132,7 @@ class _QueueCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.gavel, size: 12, color: _kTextPrimary),
+                Icon(Icons.gavel, size: 12, color: _kTextPrimary),
                 const SizedBox(width: 4),
                 Text(
                   tag,
@@ -1094,7 +1151,7 @@ class _QueueCard extends StatelessWidget {
           if (message.attachmentId != null) ...[
             Row(
               key: ValueKey('queue-image-${message.id}'),
-              children: const [
+              children: [
                 Icon(
                   PhosphorIconsRegular.image,
                   size: 14,
@@ -1121,7 +1178,7 @@ class _QueueCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.format_quote, size: 13, color: _kTextTertiary),
                     SizedBox(width: 3),
@@ -1139,7 +1196,7 @@ class _QueueCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '“${message.originalText}”',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     height: 1.4,
                     color: _kTextPrimary,
@@ -1168,7 +1225,7 @@ class _QueueCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      const Row(
+                      Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
@@ -1192,17 +1249,14 @@ class _QueueCard extends StatelessWidget {
                         intent == null
                             ? ''
                             : 'Meaning kept ${(intent * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: _kTextTertiary,
-                        ),
+                        style: TextStyle(fontSize: 9, color: _kTextTertiary),
                       ),
                     ],
                   ),
                   const SizedBox(height: 5),
                   Text(
                     '“${message.rewrittenText}”',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       height: 1.4,
                       fontWeight: FontWeight.w500,
@@ -1248,7 +1302,7 @@ class _QueueCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: _kBorderSubtle),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           PhosphorIconsRegular.x,
                           size: 18,
                           color: _kTextSecondary,
@@ -1268,7 +1322,7 @@ class _QueueCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: _kBorderSubtle),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.cached,
                           size: 18,
                           color: _kTextSecondary,
@@ -1282,7 +1336,7 @@ class _QueueCard extends StatelessWidget {
                       context.push('/groups/$groupId/review/${message.id}'),
                   style: FilledButton.styleFrom(
                     backgroundColor: _kPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Brand.onAccent,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 8,
@@ -1344,7 +1398,7 @@ class _DecidedRow extends StatelessWidget {
                       ? PhosphorIconsRegular.check
                       : PhosphorIconsRegular.x,
                   size: 13,
-                  color: accepted ? Colors.white : _kTextSecondary,
+                  color: accepted ? Brand.onAccent : _kTextSecondary,
                 ),
                 const SizedBox(width: 5),
                 Flexible(
@@ -1356,7 +1410,7 @@ class _DecidedRow extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.4,
-                      color: accepted ? Colors.white : _kTextPrimary,
+                      color: accepted ? Brand.onAccent : _kTextPrimary,
                     ),
                   ),
                 ),
@@ -1370,7 +1424,7 @@ class _DecidedRow extends StatelessWidget {
               context.push('/groups/$groupId/review/${message.id}'),
           style: OutlinedButton.styleFrom(
             foregroundColor: _kTextPrimary,
-            side: const BorderSide(color: _kBorderSubtle),
+            side: BorderSide(color: _kBorderSubtle),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
@@ -1407,14 +1461,14 @@ class _EmptyReviewState extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: _kBorderSubtle),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.task_alt_outlined,
                 size: 24,
                 color: _kTextSecondary,
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               AppStrings.reviewEmpty,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1429,4 +1483,54 @@ class _EmptyReviewState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Accept all (N)" in the queue header (Run 149).
+class _AcceptAllButton extends StatelessWidget {
+  const _AcceptAllButton({
+    required this.count,
+    required this.busy,
+    required this.onPressed,
+    this.compact = false,
+  });
+
+  final int count;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  /// Phones: a short "All (3)" so the header never overflows.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: FilledButton.icon(
+      key: const ValueKey('accept-all'),
+      onPressed: busy ? null : onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: Brand.accent,
+        foregroundColor: Brand.onAccent,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: const StadiumBorder(),
+      ),
+      icon: busy
+          ? SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Brand.onAccent,
+              ),
+            )
+          : const Icon(PhosphorIconsRegular.checks, size: 16),
+      label: Text(
+        compact ? 'All ($count)' : 'Accept all ($count)',
+        semanticsLabel: count == 1
+            ? 'Accept 1 ready message'
+            : 'Accept all $count ready messages',
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
 }

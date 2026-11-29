@@ -47,7 +47,7 @@ class _AmbientBackgroundState extends State<AmbientBackground>
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Brand.canvas),
+        ColoredBox(color: Brand.canvas),
         RepaintBoundary(child: CustomPaint(painter: _ScenePainter(_c))),
         widget.child,
       ],
@@ -71,7 +71,7 @@ class _ScenePainter extends CustomPainter {
   void _glow(Canvas canvas, Size size, double phase) {
     final blobs = [
       (0.18 + 0.05 * math.sin(phase), 0.22, 0.42, Brand.accentSoft),
-      (0.82, 0.18 + 0.05 * math.cos(phase), 0.36, const Color(0xFFF1EEE8)),
+      (0.82, 0.18 + 0.05 * math.cos(phase), 0.36, Brand.muted),
       (0.55 + 0.06 * math.cos(phase), 0.62, 0.5, Brand.accentSoft),
     ];
     for (final (x, y, r, color) in blobs) {
@@ -122,7 +122,7 @@ class _ScenePainter extends CustomPainter {
       Rect.fromLTWH(0, horizon - 1, size.width, size.height * 0.16),
       Paint()
         ..shader =
-            const LinearGradient(
+            LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [Brand.canvas, Color(0x00FCFAF6)],
@@ -167,7 +167,7 @@ class _ScenePainter extends CustomPainter {
       );
       canvas.drawRRect(
         face,
-        Paint()..color = Colors.white.withValues(alpha: 0.92),
+        Paint()..color = Brand.card.withValues(alpha: 0.92),
       );
       canvas.drawRRect(
         face,

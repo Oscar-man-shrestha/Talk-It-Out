@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/core/ui/appearance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/core/errors/repository_exception.dart';
@@ -201,7 +202,7 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
     final first = added.first.split(' ').first;
     messenger.showSnackBar(
       SnackBar(
-        backgroundColor: Brand.ink,
+        backgroundColor: Brand.accent,
         content: Text(
           added.length == 1
               ? 'Invitation sent to $first. They join after accepting.'
@@ -265,7 +266,7 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                 icon: const Icon(PhosphorIconsRegular.x, size: 22),
                 onPressed: () => Navigator.of(context).pop(0),
               ),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Invite members',
                   textAlign: TextAlign.center,
@@ -280,20 +281,20 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                 key: const ValueKey('add-members-confirm'),
                 onPressed: count == 0 || _adding ? null : _addSelected,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Brand.ink,
-                  foregroundColor: Colors.white,
+                  backgroundColor: Brand.accent,
+                  foregroundColor: Brand.onAccent,
                   disabledBackgroundColor: Brand.muted,
                   disabledForegroundColor: Brand.inkFaint,
                   minimumSize: const Size(64, 36),
                   shape: const StadiumBorder(),
                 ),
                 child: _adding
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Brand.onAccent,
                         ),
                       )
                     : Text(count == 0 ? 'Invite' : 'Invite ($count)'),
@@ -309,11 +310,11 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
             autofocus: true,
             onChanged: _onChanged,
             textInputAction: TextInputAction.search,
-            style: const TextStyle(fontSize: 15, color: Brand.ink),
+            style: TextStyle(fontSize: 15, color: Brand.ink),
             decoration: InputDecoration(
               hintText: 'Search name or @handle',
-              hintStyle: const TextStyle(color: Brand.inkFaint),
-              prefixIcon: const Icon(
+              hintStyle: TextStyle(color: Brand.inkFaint),
+              prefixIcon: Icon(
                 PhosphorIconsRegular.magnifyingGlass,
                 color: Brand.inkSoft,
               ),
@@ -321,11 +322,7 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                   ? null
                   : IconButton(
                       tooltip: 'Clear',
-                      icon: const Icon(
-                        Icons.cancel,
-                        size: 18,
-                        color: Brand.inkFaint,
-                      ),
+                      icon: Icon(Icons.cancel, size: 18, color: Brand.inkFaint),
                       onPressed: () {
                         _search.clear();
                         _onChanged('');
@@ -356,8 +353,8 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                       avatar: _Avatar(person: p, size: 22),
                       label: Text(p.name.split(' ').first),
                       onDeleted: () => _toggle(p),
-                      backgroundColor: Colors.white,
-                      side: const BorderSide(color: Brand.border),
+                      backgroundColor: Brand.card,
+                      side: BorderSide(color: Brand.border),
                       shape: const StadiumBorder(),
                       visualDensity: VisualDensity.compact,
                     ),
@@ -368,7 +365,7 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
         SizedBox(
           height: 2,
           child: _loading
-              ? const LinearProgressIndicator(minHeight: 2, color: Brand.ink)
+              ? LinearProgressIndicator(minHeight: 2, color: Brand.ink)
               : null,
         ),
         Expanded(
@@ -390,17 +387,17 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                   leading: Container(
                     width: 44,
                     height: 44,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Brand.muted,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       PhosphorIconsRegular.link,
                       color: Brand.ink,
                       size: 20,
                     ),
                   ),
-                  title: const Text(
+                  title: Text(
                     'Invite with a link',
                     style: TextStyle(
                       fontSize: 14.5,
@@ -408,11 +405,11 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                       color: Brand.ink,
                     ),
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'For people who are not on Talk It Out yet',
                     style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
                   ),
-                  trailing: const Icon(
+                  trailing: Icon(
                     PhosphorIconsRegular.caretRight,
                     color: Brand.inkFaint,
                   ),
@@ -431,7 +428,7 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                       key: const ValueKey('recent-clear'),
                       onPressed: () =>
                           ref.read(recentPeopleProvider.notifier).clear(),
-                      child: const Text(
+                      child: Text(
                         'Clear',
                         style: TextStyle(color: Brand.inkSoft),
                       ),
@@ -466,7 +463,7 @@ class _AddMembersSheetState extends ConsumerState<AddMembersSheet> {
                       Expanded(
                         child: Text(
                           'Could not load suggestions: $_suggestedError',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             color: Brand.inkSoft,
                           ),
@@ -520,7 +517,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
           color: Brand.ink,
@@ -547,7 +544,7 @@ class _Hint extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 color: Brand.inkSoft,
                 height: 1.35,
@@ -589,12 +586,14 @@ class _Avatar extends StatelessWidget {
     final url = person.avatarUrl;
     if (url == null) return fallback;
     return ClipOval(
-      child: Image.network(
-        url,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
+      child: TrueColors(
+        child: Image.network(
+          url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
       ),
     );
   }
@@ -619,12 +618,12 @@ class _PersonTile extends StatelessWidget {
 
   /// Bold the part of the name that matches what was typed.
   List<TextSpan> _nameSpans() {
-    const base = TextStyle(
+    final base = TextStyle(
       fontSize: 14.5,
       fontWeight: FontWeight.w500,
       color: Brand.ink,
     );
-    const bold = TextStyle(
+    final bold = TextStyle(
       fontSize: 14.5,
       fontWeight: FontWeight.w800,
       color: Brand.ink,
@@ -675,10 +674,7 @@ class _PersonTile extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Brand.inkSoft,
-                      ),
+                      style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
                     ),
                   ],
                 ],
@@ -718,10 +714,10 @@ class _PersonTile extends StatelessWidget {
                   ),
                 ),
                 child: selected
-                    ? const Icon(
+                    ? Icon(
                         PhosphorIconsRegular.check,
                         size: 16,
-                        color: Colors.white,
+                        color: Brand.onAccent,
                       )
                     : null,
               ),

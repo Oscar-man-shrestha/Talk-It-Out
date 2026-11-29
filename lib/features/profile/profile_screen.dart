@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/features/feed/muted_words.dart';
+import 'package:talk_it_out/core/ui/appearance.dart';
+import 'package:talk_it_out/features/onboarding/quick_tour.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/core/ui/large_title_header.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +28,10 @@ import 'package:talk_it_out/features/discovery/data/discovery_models.dart';
 import 'package:talk_it_out/core/share/share_links.dart';
 import 'package:talk_it_out/features/discovery/interest_icons.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
+import 'package:talk_it_out/features/profile/resume_import.dart';
+import 'package:talk_it_out/core/ui/image_crop_dialog.dart';
+import 'package:talk_it_out/core/ui/premium_badge.dart';
+import 'package:talk_it_out/features/premium/premium_providers.dart';
 import 'package:talk_it_out/features/premium/premium_profile_card.dart';
 import 'package:talk_it_out/core/ui/page_padding.dart';
 import 'package:talk_it_out/core/ui/surfaces.dart';
@@ -31,14 +39,14 @@ import 'package:talk_it_out/core/ui/surfaces.dart';
 part 'settings_screen.dart';
 
 // Stitch Monochrome Precision tokens
-const _kPrimary = Brand.accent;
-const _kSurface = Brand.card;
-const _kSurfaceMuted = Brand.muted;
-const _kSurfaceSubtle = Brand.canvas;
-const _kBorderSubtle = Brand.border;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
+Color get _kPrimary => Brand.accent;
+Color get _kSurface => Brand.card;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kSurfaceSubtle => Brand.canvas;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -132,7 +140,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               Icons.badge_outlined,
@@ -151,7 +159,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ],
                         ),
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             PhosphorIconsRegular.x,
                             size: 20,
                             color: _kTextSecondary,
@@ -166,7 +174,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'Profile Picture / Avatar',
                           style: TextStyle(
                             fontSize: 12,
@@ -176,7 +184,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         TextButton.icon(
                           onPressed: () async {
-                            final dataUrl = await pickImageFile();
+                            final picked = await pickImageFile();
+                            if (picked == null || !context.mounted) return;
+                            final dataUrl = await cropImageDataUrl(
+                              context,
+                              picked,
+                              round: true,
+                            );
                             if (dataUrl != null) {
                               setModalState(() {
                                 selectedAvatar = dataUrl;
@@ -214,7 +228,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Custom photo selected and ready to apply.',
                               style: TextStyle(
@@ -243,7 +257,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             child: Text(
                               _initialsOf(nameCtrl.text),
                               style: TextStyle(
-                                color: Colors.white,
+                                color: Brand.onAccent,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
                               ),
@@ -321,7 +335,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: _kPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: Brand.onAccent,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -402,7 +416,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               PhosphorIconsRegular.image,
@@ -433,7 +447,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () async {
-                          final dataUrl = await pickImageFile();
+                          final picked = await pickImageFile();
+                          if (picked == null || !context.mounted) return;
+                          final dataUrl = await cropImageDataUrl(
+                            context,
+                            picked,
+                            aspect: 3,
+                            outputWidth: 1200,
+                          );
                           if (dataUrl != null) {
                             setModalState(() {
                               currentCoverUrl = dataUrl;
@@ -450,10 +471,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: _kTextPrimary,
-                          side: const BorderSide(
-                            color: _kBorderSubtle,
-                            width: 1.5,
-                          ),
+                          side: BorderSide(color: _kBorderSubtle, width: 1.5),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -464,7 +482,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                     // Live Preview Box
                     if (currentCoverUrl != null) ...[
-                      const Text(
+                      Text(
                         'Live Preview',
                         style: TextStyle(
                           fontSize: 12,
@@ -485,7 +503,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ],
 
                     // Presets Gallery
-                    const Text(
+                    Text(
                       'Or Select from Curated Wallpapers',
                       style: TextStyle(
                         fontSize: 12,
@@ -535,8 +553,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       alignment: Alignment.bottomLeft,
                                       child: Text(
                                         preset.$1,
-                                        style: const TextStyle(
-                                          color: Colors.white,
+                                        style: TextStyle(
+                                          color: Brand.onAccent,
                                           fontSize: 9,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -553,7 +571,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const SizedBox(height: 16),
 
                     // Algorithmic Styles Option
-                    const Text(
+                    Text(
                       'Algorithmic Generative Styles',
                       style: TextStyle(
                         fontSize: 12,
@@ -595,7 +613,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 },
                                 child: Text(
                                   style.$2,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: _kTextPrimary,
                                     fontWeight: FontWeight.w600,
@@ -616,7 +634,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: _kPrimary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: Brand.onAccent,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -683,7 +701,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   Text(
                     exp == null ? 'Add Experience' : 'Edit Experience',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: _kTextPrimary,
@@ -738,7 +756,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: _kPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Brand.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -827,7 +845,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   Text(
                     edu == null ? 'Add Education' : 'Edit Education',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: _kTextPrimary,
@@ -875,7 +893,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: _kPrimary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Brand.onAccent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -994,10 +1012,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       appBar: LargeTitleHeader(
         title: AppStrings.navProfile,
         subtitle: 'Talk It Out',
+        maxContent: 1280,
         actions: [
-          IconButton(
-            color: Colors.white,
-            icon: const Icon(PhosphorIconsRegular.shareNetwork, size: 20),
+          HeaderIconButton(
+            icon: PhosphorIconsRegular.shareNetwork,
             tooltip: 'Copy profile summary',
             onPressed: () async {
               final summary = [
@@ -1016,16 +1034,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               );
             },
           ),
-          IconButton(
-            color: Colors.white,
-            icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 20),
+          HeaderIconButton(
+            icon: PhosphorIconsRegular.pencilSimple,
             tooltip: 'Edit Profile Details',
             onPressed: _openEditProfileModal,
           ),
-          IconButton(
+          HeaderIconButton(
             key: const ValueKey('profile-settings'),
-            color: Colors.white,
-            icon: const Icon(PhosphorIconsRegular.gear, size: 21),
+            icon: PhosphorIconsRegular.gear,
             tooltip: 'Settings',
             onPressed: () => context.push('/settings'),
           ),
@@ -1038,8 +1054,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         empty: const Center(child: Text(AppStrings.profileTitle)),
         child: user == null
             ? const SizedBox.shrink()
-            : ListView(
-                padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 48),
+            : _ProfileLayout(
+                // Run 153: one column on phones and tablets; on laptops the
+                // identity card spans the top and the sections flow into
+                // two columns, so the page uses the screen.
+                narrowPad: hPad,
                 children: [
                   // 1. LinkedIn-Style Profile Identity Card with Customizable Cover
                   Container(
@@ -1089,7 +1108,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 children: [
                                   InkWell(
                                     onTap: () async {
-                                      final dataUrl = await pickImageFile();
+                                      final picked = await pickImageFile();
+                                      if (picked == null || !context.mounted) {
+                                        return;
+                                      }
+                                      final dataUrl = await cropImageDataUrl(
+                                        context,
+                                        picked,
+                                        aspect: 3,
+                                        outputWidth: 1200,
+                                      );
                                       if (dataUrl != null) {
                                         ref
                                             .read(userProfileProvider.notifier)
@@ -1109,7 +1137,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           color: _kBorderSubtle,
                                         ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
@@ -1146,7 +1174,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           color: _kBorderSubtle,
                                         ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
@@ -1196,9 +1224,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           decoration: BoxDecoration(
                                             color: _kPrimary,
                                             shape: BoxShape.circle,
+                                            image: _avatarImage(
+                                              context,
+                                              profile.avatarUrl,
+                                            ),
+                                            // A hairline instead of a thick
+                                            // white ring: a pure circle.
                                             border: Border.all(
-                                              color: Colors.white,
-                                              width: 3,
+                                              color: const Color(0x14000000),
                                             ),
                                             boxShadow: const [
                                               BoxShadow(
@@ -1210,20 +1243,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           ),
                                           alignment: Alignment.center,
                                           clipBehavior: Clip.antiAlias,
-                                          child: profile.avatarUrl != null
-                                              ? SafeImage(
-                                                  imageUrl: profile.avatarUrl,
-                                                  width: 80,
-                                                  height: 80,
-                                                  fit: BoxFit.cover,
-                                                  fallbackColor: _kPrimary,
-                                                )
+                                          child:
+                                              safeImageProvider(
+                                                    profile.avatarUrl,
+                                                  ) !=
+                                                  null
+                                              ? null
                                               : Text(
                                                   _userInitials(profile.name),
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 24,
                                                     fontWeight: FontWeight.w700,
-                                                    color: Colors.white,
+                                                    color: Brand.onAccent,
                                                   ),
                                                 ),
                                         ),
@@ -1248,7 +1279,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                                   ),
                                                 ],
                                               ),
-                                              child: const Icon(
+                                              child: Icon(
                                                 Icons.camera_alt,
                                                 size: 14,
                                                 color: _kTextPrimary,
@@ -1265,9 +1296,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     child: OutlinedButton.icon(
                                       onPressed: _openEditProfileModal,
                                       style: OutlinedButton.styleFrom(
-                                        side: const BorderSide(
-                                          color: _kBorderSubtle,
-                                        ),
+                                        side: BorderSide(color: _kBorderSubtle),
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12,
                                           vertical: 6,
@@ -1279,12 +1308,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         ),
                                         minimumSize: const Size(0, 32),
                                       ),
-                                      icon: const Icon(
+                                      icon: Icon(
                                         PhosphorIconsRegular.pencilSimple,
                                         size: 13,
                                         color: _kTextPrimary,
                                       ),
-                                      label: const Text(
+                                      label: Text(
                                         'Edit Profile',
                                         style: TextStyle(
                                           fontSize: 12,
@@ -1303,7 +1332,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   Flexible(
                                     child: Text(
                                       profile.name,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 20,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: -0.4,
@@ -1311,6 +1340,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       ),
                                     ),
                                   ),
+                                  if (ref.watch(isPremiumProvider)) ...[
+                                    const SizedBox(width: 5),
+                                    const PremiumBadge(
+                                      key: ValueKey('profile-tick'),
+                                      size: 19,
+                                    ),
+                                  ],
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -1321,7 +1357,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       color: _kSurfaceMuted,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       'MEMBER',
                                       style: TextStyle(
                                         fontSize: 9,
@@ -1344,7 +1380,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 children: [
                                   Text(
                                     profile.email ?? user.email ?? '',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: _kTextSecondary,
                                     ),
@@ -1357,7 +1393,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               if (profile.headline.trim().isNotEmpty) ...[
                                 Text(
                                   profile.headline,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                     height: 1.35,
@@ -1371,7 +1407,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               Row(
                                 children: [
                                   if (profile.location.isNotEmpty) ...[
-                                    const Icon(
+                                    Icon(
                                       PhosphorIconsRegular.mapPin,
                                       size: 14,
                                       color: _kTextTertiary,
@@ -1379,19 +1415,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     const SizedBox(width: 4),
                                     Text(
                                       profile.location,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         color: _kTextSecondary,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text(
+                                    Text(
                                       '•',
                                       style: TextStyle(color: _kTextTertiary),
                                     ),
                                     const SizedBox(width: 8),
                                   ] else ...[
-                                    const Icon(
+                                    Icon(
                                       PhosphorIconsRegular.usersThree,
                                       size: 14,
                                       color: _kTextTertiary,
@@ -1462,6 +1498,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   // profile shows who you are.
                   _OpenSettingsTile(onTap: () => context.push('/settings')),
                   const SizedBox(height: 12),
+                  const ResumeImportTile(),
+                  const SizedBox(height: 12),
 
                   // 2. LinkedIn-Style "About" Section with Dynamic Skills
                   Container(
@@ -1478,7 +1516,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'About',
                               style: TextStyle(
                                 fontSize: 15,
@@ -1487,7 +1525,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 PhosphorIconsRegular.pencilSimple,
                                 size: 16,
                                 color: _kTextSecondary,
@@ -1512,7 +1550,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: Brand.accentBorder),
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
                                   Icon(
                                     PhosphorIconsRegular.notePencil,
@@ -1537,7 +1575,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         else
                           Text(
                             profile.bio,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               height: 1.5,
                               color: _kTextSecondary,
@@ -1549,7 +1587,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Top Skills & Competencies',
                                 style: TextStyle(
@@ -1561,7 +1599,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                             InkWell(
                               onTap: _openAddSkillDialog,
-                              child: const Padding(
+                              child: Padding(
                                 padding: EdgeInsets.all(4),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1622,7 +1660,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Experience',
                               style: TextStyle(
                                 fontSize: 15,
@@ -1636,19 +1674,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
-                                side: const BorderSide(color: _kBorderSubtle),
+                                side: BorderSide(color: _kBorderSubtle),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 minimumSize: const Size(0, 30),
                               ),
                               onPressed: () => _openExperienceDialog(),
-                              icon: const Icon(
+                              icon: Icon(
                                 PhosphorIconsRegular.plus,
                                 size: 14,
                                 color: _kTextPrimary,
                               ),
-                              label: const Text(
+                              label: Text(
                                 'Add Experience',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1661,7 +1699,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (profile.experiences.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No experiences added yet. Tap "+ Add Experience" above.',
@@ -1676,8 +1714,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           i < profile.experiences.length;
                           i++
                         ) ...[
-                          if (i > 0)
-                            const Divider(height: 24, color: _kBorderSubtle),
+                          if (i > 0) Divider(height: 24, color: _kBorderSubtle),
                           _ExperienceItem(
                             experience: profile.experiences[i],
                             onEdit: () =>
@@ -1715,7 +1752,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Education',
                               style: TextStyle(
                                 fontSize: 15,
@@ -1729,19 +1766,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   horizontal: 10,
                                   vertical: 4,
                                 ),
-                                side: const BorderSide(color: _kBorderSubtle),
+                                side: BorderSide(color: _kBorderSubtle),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 minimumSize: const Size(0, 30),
                               ),
                               onPressed: () => _openEducationDialog(),
-                              icon: const Icon(
+                              icon: Icon(
                                 PhosphorIconsRegular.plus,
                                 size: 14,
                                 color: _kTextPrimary,
                               ),
-                              label: const Text(
+                              label: Text(
                                 'Add Education',
                                 style: TextStyle(
                                   fontSize: 11,
@@ -1754,7 +1791,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (profile.educations.isEmpty)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No education history added yet. Tap "+ Add Education" above.',
@@ -1765,8 +1802,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                           ),
                         for (int i = 0; i < profile.educations.length; i++) ...[
-                          if (i > 0)
-                            const Divider(height: 24, color: _kBorderSubtle),
+                          if (i > 0) Divider(height: 24, color: _kBorderSubtle),
                           _EducationItem(
                             education: profile.educations[i],
                             onEdit: () =>
@@ -1811,14 +1847,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 color: _kPrimary,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.fingerprint,
                                 size: 16,
-                                color: Colors.white,
+                                color: Brand.onAccent,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            const Expanded(
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -1856,7 +1892,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           tag: AppStrings.anonymityReviews,
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           AppStrings.anonymityCardNote,
                           style: TextStyle(
                             fontSize: 11,
@@ -1991,14 +2027,14 @@ class _WhoSeesRow extends StatelessWidget {
               children: [
                 Text(
                   who.replaceAll(':', ''),
-                  style: const TextStyle(fontSize: 10.5, color: _kTextTertiary),
+                  style: TextStyle(fontSize: 10.5, color: _kTextTertiary),
                 ),
                 const SizedBox(height: 1),
                 Text(
                   what,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: _kTextPrimary,
@@ -2016,7 +2052,7 @@ class _WhoSeesRow extends StatelessWidget {
             ),
             child: Text(
               tag,
-              style: const TextStyle(fontSize: 10, color: _kTextSecondary),
+              style: TextStyle(fontSize: 10, color: _kTextSecondary),
             ),
           ),
         ],
@@ -2055,7 +2091,7 @@ class _SocialBadge extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: _kTextPrimary,
@@ -2088,7 +2124,7 @@ class _SkillChip extends StatelessWidget {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w500,
               color: _kTextPrimary,
@@ -2098,7 +2134,7 @@ class _SkillChip extends StatelessWidget {
             const SizedBox(width: 4),
             GestureDetector(
               onTap: onRemove,
-              child: const Icon(
+              child: Icon(
                 PhosphorIconsRegular.x,
                 size: 13,
                 color: _kTextSecondary,
@@ -2135,7 +2171,7 @@ class _ExperienceItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: _kBorderSubtle),
           ),
-          child: const Icon(
+          child: Icon(
             PhosphorIconsRegular.briefcase,
             size: 18,
             color: _kPrimary,
@@ -2152,7 +2188,7 @@ class _ExperienceItem extends StatelessWidget {
                   Expanded(
                     child: Text(
                       experience.role,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _kTextPrimary,
@@ -2163,7 +2199,7 @@ class _ExperienceItem extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           PhosphorIconsRegular.pencilSimple,
                           size: 14,
                           color: _kTextSecondary,
@@ -2190,18 +2226,18 @@ class _ExperienceItem extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 experience.company,
-                style: const TextStyle(fontSize: 12, color: _kTextSecondary),
+                style: TextStyle(fontSize: 12, color: _kTextSecondary),
               ),
               const SizedBox(height: 1),
               Text(
                 '${experience.duration} • ${experience.location}',
-                style: const TextStyle(fontSize: 11, color: _kTextTertiary),
+                style: TextStyle(fontSize: 11, color: _kTextTertiary),
               ),
               if (experience.description.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
                   experience.description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
                     color: _kTextSecondary,
@@ -2240,7 +2276,7 @@ class _EducationItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: _kBorderSubtle),
           ),
-          child: const Icon(
+          child: Icon(
             PhosphorIconsRegular.graduationCap,
             size: 18,
             color: _kPrimary,
@@ -2257,7 +2293,7 @@ class _EducationItem extends StatelessWidget {
                   Expanded(
                     child: Text(
                       education.school,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _kTextPrimary,
@@ -2268,7 +2304,7 @@ class _EducationItem extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(
+                        icon: Icon(
                           PhosphorIconsRegular.pencilSimple,
                           size: 14,
                           color: _kTextSecondary,
@@ -2295,13 +2331,13 @@ class _EducationItem extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${education.degree} (${education.duration})',
-                style: const TextStyle(fontSize: 12, color: _kTextSecondary),
+                style: TextStyle(fontSize: 12, color: _kTextSecondary),
               ),
               if (education.details.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   education.details,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     height: 1.35,
                     color: _kTextSecondary,
@@ -2338,7 +2374,7 @@ class _EditProfileTextField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
             color: _kTextPrimary,
@@ -2354,11 +2390,11 @@ class _EditProfileTextField extends StatelessWidget {
           child: TextField(
             controller: controller,
             maxLines: maxLines,
-            style: const TextStyle(fontSize: 13, color: _kTextPrimary),
+            style: TextStyle(fontSize: 13, color: _kTextPrimary),
             decoration: InputDecoration(
               prefixIcon: Icon(icon, size: 16, color: _kTextTertiary),
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 13, color: _kTextTertiary),
+              hintStyle: TextStyle(fontSize: 13, color: _kTextTertiary),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
@@ -2381,7 +2417,7 @@ class _GridPatternPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = isDark
-          ? Colors.white.withValues(alpha: 0.08)
+          ? Brand.card.withValues(alpha: 0.08)
           : Brand.border.withValues(alpha: 0.6)
       ..strokeWidth = 1.0;
 
@@ -2429,7 +2465,7 @@ class _BentoCard extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
@@ -2444,7 +2480,7 @@ class _BentoCard extends StatelessWidget {
             children: [
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.5,
@@ -2453,7 +2489,7 @@ class _BentoCard extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 10, color: _kTextSecondary),
+                style: TextStyle(fontSize: 10, color: _kTextSecondary),
               ),
             ],
           ),
@@ -2495,7 +2531,7 @@ class _PreferenceTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: _kTextPrimary,
@@ -2505,10 +2541,7 @@ class _PreferenceTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: _kTextSecondary,
-                      ),
+                      style: TextStyle(fontSize: 12, color: _kTextSecondary),
                     ),
                   ],
                 ],
@@ -2618,12 +2651,12 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
           onPressed: _busy ? null : _delete,
           style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
           child: _busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Brand.onAccent,
                   ),
                 )
               : const Text(AppStrings.deleteAccount),
@@ -2745,12 +2778,12 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
           onPressed: _busy ? null : _save,
           style: FilledButton.styleFrom(backgroundColor: Brand.accent),
           child: _busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Brand.onAccent,
                   ),
                 )
               : const Text(AppStrings.changePassword),
@@ -2819,12 +2852,12 @@ class _LogoutAllDialogState extends ConsumerState<_LogoutAllDialog> {
           onPressed: _busy ? null : _go,
           style: FilledButton.styleFrom(backgroundColor: Brand.accent),
           child: _busy
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Brand.onAccent,
                   ),
                 )
               : const Text(AppStrings.logoutAll),
@@ -2857,7 +2890,7 @@ class _HandleLine extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: handle == null ? Colors.blue.shade800 : _kTextPrimary,
+                color: handle == null ? Brand.peachInk : _kTextPrimary,
               ),
             ),
             const SizedBox(width: 4),
@@ -2906,7 +2939,7 @@ class _FeedInterestsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Feed interests',
                   style: TextStyle(
@@ -2927,11 +2960,7 @@ class _FeedInterestsCard extends StatelessWidget {
             picked.isEmpty
                 ? 'Pick topics you care about and For You shows those questions first.'
                 : 'For You starts from these and learns from what you like and answer. Only you see this list.',
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.4,
-              color: _kTextSecondary,
-            ),
+            style: TextStyle(fontSize: 12, height: 1.4, color: _kTextSecondary),
           ),
           const SizedBox(height: 4),
           Row(
@@ -2940,7 +2969,7 @@ class _FeedInterestsCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Personalise For You',
                       style: TextStyle(
                         fontSize: 13,
@@ -2954,10 +2983,7 @@ class _FeedInterestsCard extends StatelessWidget {
                       (state?.personalized ?? true)
                           ? 'On: For You uses your topics and the questions you like and answer.'
                           : 'Off: For You shows what is popular and new, and your activity is not used.',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: _kTextSecondary,
-                      ),
+                      style: TextStyle(fontSize: 11.5, color: _kTextSecondary),
                     ),
                   ],
                 ),
@@ -2982,7 +3008,7 @@ class _FeedInterestsCard extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Brand.card,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(color: _kBorderSubtle),
                     ),
@@ -2997,7 +3023,7 @@ class _FeedInterestsCard extends StatelessWidget {
                         const SizedBox(width: 5),
                         Text(
                           option.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: _kTextPrimary,
@@ -3024,11 +3050,11 @@ class _OpenSettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: Brand.card,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Surfaces.radius),
-        side: const BorderSide(color: Brand.border),
+        side: BorderSide(color: Brand.border),
       ),
       child: ListTile(
         key: const ValueKey('profile-open-settings'),
@@ -3037,29 +3063,89 @@ class _OpenSettingsTile extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: Brand.ink,
+            color: Brand.accent,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(
+          child: Icon(
             PhosphorIconsRegular.gear,
             size: 18,
-            color: Colors.white,
+            color: Brand.onAccent,
           ),
         ),
         title: const Text(
           'Settings',
           style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
         ),
-        subtitle: const Text(
+        subtitle: Text(
           'Premium, preferences, account and security',
           style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
         ),
-        trailing: const Icon(
+        trailing: Icon(
           PhosphorIconsRegular.caretRight,
           size: 14,
           color: Brand.inkFaint,
         ),
       ),
+    );
+  }
+}
+
+/// The avatar photo painted across the whole circle (Run 148).
+DecorationImage? _avatarImage(BuildContext context, String? url) {
+  final image = safeImageProvider(url);
+  if (image == null) return null;
+  return DecorationImage(
+    image: image,
+    fit: BoxFit.cover,
+    colorFilter: trueColorsFilter(context),
+  );
+}
+
+/// The profile page layout (Run 153). Narrow: one scrolling column.
+/// Wide (content 1100 px or more): the first section (the identity card)
+/// spans the top, and the other sections alternate into two columns.
+class _ProfileLayout extends StatelessWidget {
+  const _ProfileLayout({required this.narrowPad, required this.children});
+
+  final double narrowPad;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < 1100) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(narrowPad, 14, narrowPad, 48),
+        children: children,
+      );
+    }
+    final pad = ((width - 1280) / 2).clamp(32.0, double.infinity);
+    // Spacers between sections are dropped; the columns add their own.
+    final sections = [
+      for (final c in children)
+        if (c is! SizedBox) c,
+    ];
+    final left = <Widget>[];
+    final right = <Widget>[];
+    for (var i = 1; i < sections.length; i++) {
+      (i.isOdd ? left : right).add(
+        Padding(padding: const EdgeInsets.only(bottom: 16), child: sections[i]),
+      );
+    }
+    return ListView(
+      padding: EdgeInsets.fromLTRB(pad, 18, pad, 48),
+      children: [
+        if (sections.isNotEmpty) sections.first,
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 6, child: Column(children: left)),
+            const SizedBox(width: 16),
+            Expanded(flex: 5, child: Column(children: right)),
+          ],
+        ),
+      ],
     );
   }
 }

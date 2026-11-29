@@ -1,6 +1,7 @@
 import 'package:talk_it_out/core/models/group.dart';
 import 'package:talk_it_out/core/models/page_result.dart';
 import 'package:talk_it_out/features/feed/data/comment.dart';
+import 'package:talk_it_out/features/feed/data/draft_check.dart';
 import 'package:talk_it_out/features/feed/data/post.dart';
 import 'package:talk_it_out/features/feed/data/reaction_result.dart';
 
@@ -20,14 +21,24 @@ abstract class FeedRepository {
     String? cursor,
     String? topic,
     String? filter,
+
+    /// Post label (`API.md` 82); null for all.
+    String? kind,
   });
 
-  /// [title] and [topic] are optional (`API.md` 42).
+  /// [title], [topic] and [kind] are optional (`API.md` 42, 82).
   Future<Post> createPost({
     required String content,
     String? title,
     String? topic,
+    String? kind,
+
+    /// Your own topic when [topic] is "other" (Run 149).
+    String? topicLabel,
   });
+
+  /// The label, topic and safety check for a draft (`API.md` 85).
+  Future<DraftCheck> checkDraft({String? title, required String content});
 
   Future<Post> getPost(String postId);
 
@@ -56,6 +67,7 @@ abstract class FeedRepository {
     String postId,
     String commentId, {
     bool report = true,
+    String? reason,
   });
 
   /// Follow a question to hear about new answers (`API.md` 66).

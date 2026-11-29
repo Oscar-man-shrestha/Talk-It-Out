@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/motion.dart';
 
 /// Double-tap the child to like it, with a heart that pops and fades over
@@ -67,11 +68,11 @@ class _DoubleTapLikeState extends State<DoubleTapLike>
                   opacity: fade,
                   child: Transform.scale(
                     scale: 0.4 + 0.8 * grow,
-                    child: const Icon(
+                    child: Icon(
                       Icons.favorite,
                       key: ValueKey('double-tap-heart'),
                       size: 84,
-                      color: Colors.white,
+                      color: Brand.onAccent,
                       shadows: [
                         Shadow(blurRadius: 18, color: Color(0x55000000)),
                       ],

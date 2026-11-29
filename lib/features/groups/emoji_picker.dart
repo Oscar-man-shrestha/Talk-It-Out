@@ -233,7 +233,7 @@ class _EmojiPickerPanelState extends State<EmojiPickerPanel> {
                     ],
                   ),
                 ),
-              const Divider(height: 8, color: Brand.border),
+              Divider(height: 8, color: Brand.border),
               Expanded(
                 child: emojis.isEmpty
                     ? Center(
@@ -241,7 +241,7 @@ class _EmojiPickerPanelState extends State<EmojiPickerPanel> {
                           searching
                               ? 'No emoji found'
                               : 'Emoji you use show up here',
-                          style: const TextStyle(color: Brand.inkSoft),
+                          style: TextStyle(color: Brand.inkSoft),
                         ),
                       )
                     : GridView.builder(

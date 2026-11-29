@@ -4,6 +4,7 @@ import 'package:talk_it_out/core/api/endpoints.dart';
 import 'package:talk_it_out/core/models/group.dart';
 import 'package:talk_it_out/core/models/page_result.dart';
 import 'package:talk_it_out/features/feed/data/comment.dart';
+import 'package:talk_it_out/features/feed/data/draft_check.dart';
 import 'package:talk_it_out/features/feed/data/feed_repository.dart';
 import 'package:talk_it_out/features/feed/data/post.dart';
 import 'package:talk_it_out/features/feed/data/reaction_result.dart';
@@ -19,6 +20,7 @@ class ApiFeedRepository implements FeedRepository {
     String? cursor,
     String? topic,
     String? filter,
+    String? kind,
   }) {
     return guardApi(() async {
       final response = await _dio.get(
@@ -27,6 +29,7 @@ class ApiFeedRepository implements FeedRepository {
           ...pageQuery(limit: limit, cursor: cursor),
           'topic': ?topic,
           'filter': ?filter,
+          'kind': ?kind,
         },
       );
       return decodePage(response.data, Post.fromJson);
@@ -38,6 +41,8 @@ class ApiFeedRepository implements FeedRepository {
     required String content,
     String? title,
     String? topic,
+    String? kind,
+    String? topicLabel,
   }) {
     return guardApi(() async {
       final response = await _dio.post(
@@ -46,9 +51,23 @@ class ApiFeedRepository implements FeedRepository {
           'content': content,
           if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
           'topic': ?topic,
+          'kind': ?kind,
+          if (topic == 'other' && topicLabel != null)
+            'topic_label': topicLabel.trim(),
         },
       );
       return Post.fromJson(asJsonMap(response.data));
+    });
+  }
+
+  @override
+  Future<DraftCheck> checkDraft({String? title, required String content}) {
+    return guardApi(() async {
+      final response = await _dio.post(
+        Endpoints.postsAssist,
+        data: {'title': ?title, 'content': content},
+      );
+      return DraftCheck.fromJson(asJsonMap(response.data));
     });
   }
 
@@ -132,11 +151,12 @@ class ApiFeedRepository implements FeedRepository {
     String postId,
     String commentId, {
     bool report = true,
+    String? reason,
   }) {
     return guardApi(() async {
       final path = Endpoints.commentReport(postId, commentId);
       if (report) {
-        await _dio.post(path);
+        await _dio.post(path, data: {'reason': ?reason});
       } else {
         await _dio.delete(path);
       }

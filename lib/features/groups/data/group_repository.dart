@@ -61,6 +61,10 @@ abstract class GroupRepository {
     String groupId, {
     required String text,
     required bool isAnonymous,
+
+    /// Writing coach (Premium, API.md 77): a tone for this draft. Named
+    /// drafts only; anonymous ones always use the default tone.
+    String? tone,
   });
 
   /// The preview's wording once ready (null while the AI is working).

@@ -30,6 +30,28 @@ final entitlementsProvider =
       EntitlementsNotifier.new,
     );
 
+/// The free beta offer (`API.md` 76); "none" while loading or on error.
+final betaOfferProvider = FutureProvider.autoDispose<BetaOffer>((ref) async {
+  final user = ref.watch(sessionProvider).value;
+  if (user == null) return BetaOffer.none;
+  try {
+    return await ref.watch(billingRepositoryProvider).betaOffer();
+  } catch (_) {
+    return BetaOffer.none;
+  }
+});
+
+/// Whether the website can take Razorpay payments yet (`API.md` 75); false
+/// while loading, on error, and away from the web.
+final razorpayEnabledProvider = FutureProvider.autoDispose<bool>((ref) async {
+  if (!kIsWeb || ref.watch(sessionProvider).value == null) return false;
+  try {
+    return await ref.watch(billingRepositoryProvider).razorpayEnabled();
+  } catch (_) {
+    return false;
+  }
+});
+
 /// True only when the server says so; false while loading or on error.
 final isPremiumProvider = Provider<bool>(
   (ref) => ref.watch(entitlementsProvider).value?.premium ?? false,

@@ -26,6 +26,7 @@ class _Recording implements FeedRepository {
     String? cursor,
     String? topic,
     String? filter,
+    String? kind,
   }) {
     postQueries.add((topic: topic, filter: filter, cursor: cursor));
     return _inner.listPosts(
@@ -33,6 +34,7 @@ class _Recording implements FeedRepository {
       cursor: cursor,
       topic: topic,
       filter: filter,
+      kind: kind,
     );
   }
 

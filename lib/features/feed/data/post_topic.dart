@@ -48,7 +48,59 @@ class PostTopic {
       'culture',
       'offsite',
     ]),
+    // Run 149: topics students asked for, and "Other" in your own words.
+    PostTopic('career', 'Career & Placements', PhosphorIconsRegular.briefcase, [
+      'career',
+      'job',
+      'intern',
+      'placement',
+    ]),
+    PostTopic('academics', 'Academics & Exams', PhosphorIconsRegular.bookOpen, [
+      'exam',
+      'semester',
+      'syllabus',
+    ]),
+    PostTopic('projects', 'Projects & Hackathons', PhosphorIconsRegular.code, [
+      'project',
+      'hackathon',
+      'github',
+    ]),
+    PostTopic('ai_ml', 'AI & ML', PhosphorIconsRegular.brain, [
+      'machine learning',
+      'deep learning',
+      'llm',
+    ]),
+    PostTopic('startups', 'Startups', PhosphorIconsRegular.rocketLaunch, [
+      'startup',
+      'founder',
+      'funding',
+    ]),
+    PostTopic('design', 'Design', PhosphorIconsRegular.palette, [
+      'design',
+      'figma',
+    ]),
+    PostTopic('campus', 'Campus Life', PhosphorIconsRegular.buildings, [
+      'campus',
+      'hostel',
+      'fest',
+    ]),
+    PostTopic('wellbeing', 'Wellbeing', PhosphorIconsRegular.heart, [
+      'stress',
+      'anxiety',
+      'burnout',
+    ]),
+    PostTopic('other', 'Other', PhosphorIconsRegular.dotsThreeCircle, []),
   ];
+
+  /// The label to show for a post: its own words when the topic is Other.
+  static String? labelFor(String? id, String? custom) {
+    if (id == 'other') {
+      return (custom == null || custom.trim().isEmpty)
+          ? 'Other'
+          : custom.trim();
+    }
+    return byId(id)?.label;
+  }
 
   static PostTopic? byId(String? id) {
     for (final topic in all) {

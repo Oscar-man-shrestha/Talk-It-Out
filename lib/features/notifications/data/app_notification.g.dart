@@ -66,5 +66,7 @@ const _$NotificationTypeEnumMap = {
   NotificationType.messagePublished: 'message_published',
   NotificationType.memberJoined: 'member_joined',
   NotificationType.questionLiked: 'question_liked',
+  NotificationType.reminder: 'reminder',
+  NotificationType.scheduledSent: 'scheduled_sent',
   NotificationType.unknown: 'unknown',
 };

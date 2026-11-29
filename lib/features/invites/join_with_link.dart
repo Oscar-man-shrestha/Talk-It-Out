@@ -60,7 +60,7 @@ class _JoinLinkDialogState extends State<_JoinLinkDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Paste the link a group controller sent you.',
             style: TextStyle(fontSize: 13, color: Brand.inkSoft),
           ),
@@ -85,7 +85,7 @@ class _JoinLinkDialogState extends State<_JoinLinkDialog> {
         ),
         FilledButton(
           key: const ValueKey('join-link-go'),
-          style: FilledButton.styleFrom(backgroundColor: Brand.ink),
+          style: FilledButton.styleFrom(backgroundColor: Brand.accent),
           onPressed: _submit,
           child: const Text('Continue'),
         ),

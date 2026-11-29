@@ -53,7 +53,7 @@ void main() {
     await tester.pumpWidget(_app(const Reveal(index: 3, child: Text('hi'))));
     await tester.pumpAndSettle();
     final opacity = tester.widget<Opacity>(
-      find.ancestor(of: find.text('hi'), matching: find.byType(Opacity)),
+      find.ancestor(of: find.text('hi'), matching: find.byType(Opacity)).first,
     );
     expect(opacity.opacity, 1);
   });

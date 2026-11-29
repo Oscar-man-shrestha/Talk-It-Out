@@ -11,6 +11,8 @@ _Post _$PostFromJson(Map<String, dynamic> json) => _Post(
   author: Author.fromJson(json['author'] as Map<String, dynamic>),
   title: json['title'] as String?,
   topic: json['topic'] as String?,
+  topicLabel: json['topic_label'] as String?,
+  kind: json['kind'] as String? ?? 'discussion',
   content: json['content'] as String,
   nsfwFlag: json['nsfw_flag'] as bool,
   otherFlags: json['other_flags'] == null
@@ -32,6 +34,8 @@ Map<String, dynamic> _$PostToJson(_Post instance) => <String, dynamic>{
   'author': instance.author.toJson(),
   'title': instance.title,
   'topic': instance.topic,
+  'topic_label': instance.topicLabel,
+  'kind': instance.kind,
   'content': instance.content,
   'nsfw_flag': instance.nsfwFlag,
   'other_flags': instance.otherFlags,

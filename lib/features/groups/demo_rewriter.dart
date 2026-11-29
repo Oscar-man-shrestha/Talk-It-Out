@@ -113,3 +113,23 @@ bool _keepAcronym(String word) => const {
   'SQL',
   'PDF',
 }.contains(word);
+
+/// The demo's writing-coach tones (API.md 77): a light, clearly labelled
+/// variation of the calm rewrite. The real tones come from the AI.
+String demoToned(String rewrite, String? tone) {
+  if (rewrite.isEmpty) return rewrite;
+  final body = rewrite.endsWith('.') || rewrite.endsWith('?')
+      ? rewrite.substring(0, rewrite.length - 1)
+      : rewrite;
+  String lower(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+  switch (tone) {
+    case 'direct':
+      return '$body. Can we decide this today?';
+    case 'socratic':
+      return 'What if we looked at this together: ${lower(body)}?';
+    case 'empathetic':
+      return 'I know everyone is working hard. ${body[0].toUpperCase()}${body.substring(1)}.';
+    default:
+      return rewrite;
+  }
+}

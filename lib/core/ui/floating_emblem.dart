@@ -89,13 +89,13 @@ class _FloatingEmblemState extends State<FloatingEmblem>
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: const RadialGradient(
+            gradient: RadialGradient(
               center: Alignment(-0.35, -0.45),
               radius: 1.05,
-              colors: [Color(0xFF3F3F46), Brand.ink],
+              colors: [Brand.sageLight, Brand.accent],
             ),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: Brand.card.withValues(alpha: 0.08),
               width: 1.5,
             ),
             boxShadow: const [
@@ -106,7 +106,7 @@ class _FloatingEmblemState extends State<FloatingEmblem>
               ),
             ],
           ),
-          child: Icon(widget.icon, size: size * 0.44, color: Colors.white),
+          child: Icon(widget.icon, size: size * 0.44, color: Brand.onAccent),
         ),
       ),
     );

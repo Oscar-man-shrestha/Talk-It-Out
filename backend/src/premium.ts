@@ -53,7 +53,7 @@ export async function upsertSubscription(
   db: Queryable,
   sub: {
     userId: string;
-    provider: 'manual' | 'revenuecat' | 'razorpay';
+    provider: 'manual' | 'revenuecat' | 'razorpay' | 'beta';
     status: 'active' | 'grace' | 'cancelled' | 'expired';
     expiresAt: Date | null;
     productId?: string | null;

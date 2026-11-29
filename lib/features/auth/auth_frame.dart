@@ -51,7 +51,7 @@ class AuthCard extends StatelessWidget {
     if (wide) return child;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
+        color: Brand.card.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Brand.border),
         boxShadow: const [
@@ -121,12 +121,12 @@ class _BrandPanel extends StatelessWidget {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 2.2,
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: Brand.onAccent.withValues(alpha: 0.6),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Reveal(
+                Reveal(
                   index: 2,
                   child: Text(
                     AppStrings.heroTitle,
@@ -135,7 +135,7 @@ class _BrandPanel extends StatelessWidget {
                       height: 1.05,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -1.6,
-                      color: Colors.white,
+                      color: Brand.onAccent,
                     ),
                   ),
                 ),
@@ -149,7 +149,7 @@ class _BrandPanel extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 17,
                         height: 1.5,
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: Brand.onAccent.withValues(alpha: 0.72),
                       ),
                     ),
                   ),
@@ -184,7 +184,7 @@ class _BrandPanel extends StatelessWidget {
                       Icon(
                         PhosphorIconsRegular.lockSimple,
                         size: 16,
-                        color: Colors.white.withValues(alpha: 0.55),
+                        color: Brand.onAccent.withValues(alpha: 0.55),
                       ),
                       const SizedBox(width: 8),
                       Flexible(
@@ -192,7 +192,7 @@ class _BrandPanel extends StatelessWidget {
                           AppStrings.heroFootnote,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: Brand.onAccent.withValues(alpha: 0.55),
                           ),
                         ),
                       ),
@@ -219,23 +219,23 @@ class _Logo extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Brand.card,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(
+          child: Icon(
             PhosphorIconsFill.chatsCircle,
             size: 19,
             color: Brand.ink,
           ),
         ),
         const SizedBox(width: 12),
-        const Text(
+        Text(
           AppStrings.appName,
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
-            color: Colors.white,
+            color: Brand.onAccent,
           ),
         ),
       ],
@@ -259,20 +259,20 @@ class _Point extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: Brand.card.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+              border: Border.all(color: Brand.card.withValues(alpha: 0.14)),
             ),
-            child: Icon(icon, size: 17, color: Colors.white),
+            child: Icon(icon, size: 17, color: Brand.onAccent),
           ),
           const SizedBox(width: 14),
           Flexible(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: Colors.white,
+                color: Brand.onAccent,
               ),
             ),
           ),

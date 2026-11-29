@@ -50,11 +50,11 @@ class LikersSheet extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
               child: Row(
                 children: [
-                  Icon(Icons.favorite, size: 18, color: Color(0xFFBA1A1A)),
+                  Icon(Icons.favorite, size: 18, color: Brand.danger),
                   SizedBox(width: 8),
                   Text(
                     'Liked by',
@@ -82,7 +82,7 @@ class LikersSheet extends ConsumerWidget {
                   ),
                 ),
                 data: (page) => page.items.isEmpty
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
                           'No likes yet. Be the first.',
@@ -100,7 +100,7 @@ class LikersSheet extends ConsumerWidget {
                                 backgroundColor: Brand.accentSoft,
                                 child: Text(
                                   p.initials,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: Brand.accentInk,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -132,7 +132,7 @@ class LikersSheet extends ConsumerWidget {
                               padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                               child: Text(
                                 '${page.total - page.items.length} more not shown',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   color: Brand.inkSoft,
                                 ),

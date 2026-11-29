@@ -10,6 +10,7 @@ import 'package:talk_it_out/core/models/page_result.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
 import 'package:talk_it_out/features/feed/data/author.dart';
 import 'package:talk_it_out/features/feed/data/comment.dart';
+import 'package:talk_it_out/features/feed/data/draft_check.dart';
 import 'package:talk_it_out/features/feed/data/feed_repository.dart';
 import 'package:talk_it_out/features/feed/data/post.dart';
 import 'package:talk_it_out/features/feed/data/post_topic.dart';
@@ -29,13 +30,29 @@ class MockFeedRepository implements FeedRepository {
         post.copyWith(
           commentCount: _comments.where((c) => c.postId == post.id).length,
           following: post.author.id == MockIds.priya,
+          kind: _demoKind(post),
         ),
     ]);
   }
 
+  /// Demo labels (`API.md` 82), read from the text so every label has posts.
+  static String _demoKind(Post post) {
+    final t = '${post.title ?? ''} ${post.content}'.toLowerCase();
+    if (RegExp(r'intern|hiring|job|role|offer|salary|interview').hasMatch(t)) {
+      return 'work';
+    }
+    if (RegExp(r'collab|team up|together|looking for|partner|join')
+        .hasMatch(t)) {
+      return 'collab';
+    }
+    if (RegExp(r'\bhelp\b|stuck|advice|support').hasMatch(t)) return 'help';
+    if (t.contains('?')) return 'doubt';
+    return 'discussion';
+  }
+
   static const _priya = Author(id: MockIds.priya, name: 'Priya');
   static const _rohan = Author(id: MockIds.rohan, name: 'Rohan');
-  static const _arhat = Author(id: MockIds.arhat, name: 'Arhat');
+  static const _arhat = Author(id: MockIds.arhat, name: 'Arhat', premium: true);
 
   final MockControls _controls;
   final MockBoard _board;
@@ -51,6 +68,7 @@ class MockFeedRepository implements FeedRepository {
     String? cursor,
     String? topic,
     String? filter,
+    String? kind,
   }) {
     return runMock(_controls, () {
       final posts = [
@@ -58,7 +76,8 @@ class MockFeedRepository implements FeedRepository {
           if (!_board.blockedUserIds.contains(p.author.id) &&
               !_board.reportedPostIds.contains(p.id) &&
               _matchesTopic(p, topic) &&
-              _matchesFilter(p, filter))
+              _matchesFilter(p, filter) &&
+              (kind == null || p.kind == kind))
             p,
       ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return slicePage(
@@ -74,9 +93,18 @@ class MockFeedRepository implements FeedRepository {
     required String content,
     String? title,
     String? topic,
+    String? kind,
+    String? topicLabel,
   }) {
     return runMock(_controls, () {
       final clean = content.trim();
+      final check = localDraftCheck(title, clean);
+      if (check.blocked != null) {
+        throw RepositoryException(
+          code: 'content_blocked',
+          message: check.message ?? AppStrings.errorGeneric,
+        );
+      }
       if (clean.isEmpty) {
         throw const RepositoryException(
           code: 'validation',
@@ -88,6 +116,8 @@ class MockFeedRepository implements FeedRepository {
         author: _priya,
         title: (title == null || title.trim().isEmpty) ? null : title.trim(),
         topic: topic,
+        topicLabel: topic == 'other' ? topicLabel?.trim() : null,
+        kind: kind ?? check.kind,
         content: clean,
         nsfwFlag: false,
         reactionCount: 0,
@@ -269,10 +299,15 @@ class MockFeedRepository implements FeedRepository {
   }
 
   @override
+  Future<DraftCheck> checkDraft({String? title, required String content}) =>
+      Future.value(localDraftCheck(title, content));
+
+  @override
   Future<void> reportComment(
     String postId,
     String commentId, {
     bool report = true,
+    String? reason,
   }) {
     return runMock(_controls, () {
       final comment = _requireComment(postId, commentId);
@@ -806,17 +841,14 @@ class MockFeedRepository implements FeedRepository {
       if (post.author.id != MockIds.priya) {
         throw const RepositoryException(
           code: 'forbidden',
-          message: 'You can only edit your own question.',
+          message: 'You can only change your own question.',
         );
       }
-      final next = post.copyWith(
-        title: title ?? post.title,
-        topic: topic ?? post.topic,
-        content: content?.trim() ?? post.content,
-        editedAt: DateTime.now().toUtc(),
+      // Questions cannot be edited once posted (Run 160, as the server).
+      throw const RepositoryException(
+        code: 'question_locked',
+        message: AppStrings.questionLocked,
       );
-      _replacePost(next);
-      return next;
     });
   }
 

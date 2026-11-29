@@ -74,7 +74,7 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
                 color: Brand.ink,
@@ -84,7 +84,7 @@ class EmptyState extends StatelessWidget {
             Text(
               body,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
                 color: Brand.inkSoft,
@@ -95,7 +95,7 @@ class EmptyState extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Brand.card,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Brand.border),
                 ),
@@ -112,7 +112,7 @@ class EmptyState extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 text,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   height: 1.4,
                                   color: Brand.ink,
@@ -137,7 +137,7 @@ class EmptyState extends StatelessWidget {
                           key: a.key,
                           onPressed: a.onPressed,
                           style: FilledButton.styleFrom(
-                            backgroundColor: Brand.ink,
+                            backgroundColor: Brand.accent,
                             minimumSize: const Size.fromHeight(46),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),

@@ -21,6 +21,7 @@ import threading
 import time
 from typing import Callable
 
+from . import scoring
 from .config import Config
 from .errors import (
     BackendFatal,
@@ -143,7 +144,7 @@ class Worker:
                 intent_preservation_score=outcome.intent_preservation_score,
                 relevance_score=outcome.relevance_score,
                 relevance_label=outcome.relevance_label,
-                pipeline_version=self._config.pipeline_version,
+                pipeline_version=scoring.version_tag(self._config.pipeline_version),
                 moderation_flags=list(outcome.moderation_flags),
             )
             logger.info("job %s result submitted (unchanged=%s, flags=%s)",

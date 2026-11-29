@@ -51,7 +51,7 @@ class PromptConstructionTests(unittest.TestCase):
     def test_tone_hint_is_added_only_for_known_tones(self):
         service, adapter = make_service(["a", "b", "c", "d"])
         service.rewrite("fix the bug!!!", "agenda", "direct")
-        self.assertIn("Style preference: Prefer short", adapter.calls[0]["messages"][1]["content"])
+        self.assertIn("Style preference: Tone: direct", adapter.calls[0]["messages"][1]["content"])
         for tone in (None, "professional", "make it rude"):
             adapter.calls.clear()
             try:

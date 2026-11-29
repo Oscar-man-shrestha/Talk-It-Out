@@ -73,12 +73,17 @@ void main() {
       expect((await feed.getPost('q4')).following, isTrue);
       expect((await feed.getPost(MockIds.ownPost)).following, isTrue);
 
-      final edited = await feed.editPost(
-        MockIds.ownPost,
-        title: 'Better title',
+      // Questions cannot be edited once posted (Run 160).
+      await expectLater(
+        feed.editPost(MockIds.ownPost, title: 'Better title'),
+        throwsA(
+          isA<RepositoryException>().having(
+            (e) => e.code,
+            'code',
+            'question_locked',
+          ),
+        ),
       );
-      expect(edited.title, 'Better title');
-      expect(edited.editedAt, isNotNull);
       expect(
         () => feed.editPost('q2', title: 'Not mine'),
         throwsA(isA<RepositoryException>()),

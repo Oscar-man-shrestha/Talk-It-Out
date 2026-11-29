@@ -24,6 +24,7 @@ class _PagedFeed implements FeedRepository {
     String? cursor,
     String? topic,
     String? filter,
+    String? kind,
   }) {
     calls++;
     return _inner.listPosts(
@@ -31,6 +32,7 @@ class _PagedFeed implements FeedRepository {
       cursor: cursor,
       topic: topic,
       filter: filter,
+      kind: kind,
     );
   }
 

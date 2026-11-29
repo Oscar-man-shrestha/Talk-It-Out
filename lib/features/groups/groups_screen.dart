@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/core/ui/depth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:talk_it_out/core/models/enums.dart';
@@ -6,6 +7,7 @@ import 'package:talk_it_out/core/models/group.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
 import 'package:talk_it_out/core/ui/screen_async.dart';
 import 'package:talk_it_out/core/widgets/async_body.dart';
+import 'package:talk_it_out/features/premium/member_premium_screens.dart';
 import 'package:talk_it_out/features/groups/data/my_message_status.dart';
 import 'package:talk_it_out/features/groups/data/published_message.dart';
 import 'package:talk_it_out/features/groups/group_providers.dart';
@@ -24,11 +26,11 @@ import 'package:talk_it_out/app/side_nav.dart';
 import 'package:talk_it_out/core/ui/page_padding.dart';
 import 'package:talk_it_out/features/premium/premium_promo.dart';
 
-const _border = Brand.border;
-const _ink = Brand.ink;
-const _muted = Brand.inkSoft;
-const _faint = Brand.inkFaint;
-const _low = Brand.canvas;
+Color get _border => Brand.border;
+Color get _ink => Brand.ink;
+Color get _muted => Brand.inkSoft;
+Color get _faint => Brand.inkFaint;
+Color get _low => Brand.canvas;
 
 class GroupsScreen extends ConsumerStatefulWidget {
   const GroupsScreen({super.key});
@@ -101,13 +103,14 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
         ? _selectedId
         : items.firstOrNull?.id;
     final listPane = Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Brand.card,
       appBar: LargeTitleHeader(
         title: AppStrings.navGroups,
         subtitle: allGroups.isEmpty
             ? null
             : '${allGroups.length} ${allGroups.length == 1 ? 'group' : 'groups'}',
         actions: [
+          const DigestHeaderButton(),
           if (!sidebar)
             HeroAvatarButton(
               onTap: () => context.go('/profile'),
@@ -123,7 +126,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               heroTag: 'groups-fab',
               onPressed: () => context.push('/groups/new'),
               backgroundColor: Brand.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: Brand.onAccent,
               elevation: 6,
               shape: const StadiumBorder(),
               icon: const Icon(PhosphorIconsRegular.plus, size: 20),
@@ -156,17 +159,17 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                     child: TextField(
                       controller: _search,
                       onChanged: (_) => setState(() {}),
-                      style: const TextStyle(fontSize: 12, color: _ink),
+                      style: TextStyle(fontSize: 12, color: _ink),
                       decoration: InputDecoration(
                         hintText: 'Search agenda or topic...',
-                        hintStyle: const TextStyle(fontSize: 12, color: _faint),
+                        hintStyle: TextStyle(fontSize: 12, color: _faint),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: Brand.card,
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: 12,
                         ),
-                        prefixIcon: const Icon(
+                        prefixIcon: Icon(
                           PhosphorIconsRegular.magnifyingGlass,
                           size: 20,
                           color: _faint,
@@ -179,7 +182,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                                   _search.clear();
                                   setState(() {});
                                 },
-                                icon: const Icon(
+                                icon: Icon(
                                   PhosphorIconsRegular.x,
                                   size: 18,
                                   color: _faint,
@@ -226,11 +229,11 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                       onSelected: (val) => setState(() => _sortOrder = val),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: _border),
+                        side: BorderSide(color: _border),
                       ),
-                      color: Colors.white,
+                      color: Brand.card,
                       elevation: 3,
-                      itemBuilder: (ctx) => const [
+                      itemBuilder: (ctx) => [
                         PopupMenuItem(
                           value: 'Recent Activity',
                           height: 36,
@@ -265,11 +268,11 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                         height: 38,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Brand.card,
                           shape: BoxShape.circle,
                           border: Border.all(color: _border),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           PhosphorIconsRegular.slidersHorizontal,
                           size: 17,
                           color: _ink,
@@ -287,7 +290,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
               ],
               const SizedBox(height: 12),
               const _InvitationsSection(),
-              if (items.isEmpty)
+              // Someone with only an invitation has nothing to filter yet.
+              if (items.isEmpty && allGroups.isNotEmpty)
                 _NoMatch(
                   onClear: () => setState(() {
                     _search.clear();
@@ -310,7 +314,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                     ),
                   ),
                   if (i < items.length - 1)
-                    const Divider(
+                    Divider(
                       height: 2,
                       thickness: 0.6,
                       indent: 73,
@@ -334,7 +338,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: _border),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
                         _IconBox(icon: Icons.psychology_outlined),
                         SizedBox(width: 12),
@@ -380,11 +384,11 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     if (!wide) return listPane;
     // Wide screens: the list beside the chosen chat, like WhatsApp Desktop.
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Brand.card,
       body: Row(
         children: [
           SizedBox(width: 400, child: _PaneSize(child: listPane)),
-          const VerticalDivider(width: 1, thickness: 1, color: _border),
+          VerticalDivider(width: 1, thickness: 1, color: _border),
           Expanded(
             child: selected == null
                 ? const _PickAGroup()
@@ -425,13 +429,9 @@ class _ProtocolBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            PhosphorIconsFill.shieldCheck,
-            size: 18,
-            color: Brand.accentInk,
-          ),
+          Icon(PhosphorIconsFill.shieldCheck, size: 18, color: Brand.accentInk),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Text(
               'Every message is rewritten for tone and approved by the group\'s controller before anyone sees it.',
               style: TextStyle(
@@ -444,7 +444,7 @@ class _ProtocolBanner extends StatelessWidget {
           IconButton(
             tooltip: 'Dismiss',
             onPressed: onDismiss,
-            icon: const Icon(
+            icon: Icon(
               PhosphorIconsRegular.x,
               size: 16,
               color: Brand.accentInk,
@@ -468,7 +468,7 @@ class _IconBox extends StatelessWidget {
       height: 32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Brand.card,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _border),
       ),
@@ -495,7 +495,7 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? Brand.accent : Colors.white,
+      color: selected ? Brand.accent : Brand.card,
       shape: StadiumBorder(
         side: BorderSide(color: selected ? Brand.accent : _border),
       ),
@@ -512,7 +512,7 @@ class _FilterChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : _ink,
+                  color: selected ? Brand.onAccent : _ink,
                 ),
               ),
               if (count != null) ...[
@@ -523,9 +523,7 @@ class _FilterChip extends StatelessWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: selected
-                        ? Colors.white.withValues(alpha: 0.2)
-                        : _low,
+                    color: selected ? Brand.card.withValues(alpha: 0.2) : _low,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -533,7 +531,7 @@ class _FilterChip extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: selected ? Colors.white : _ink,
+                      color: selected ? Brand.onAccent : _ink,
                     ),
                   ),
                 ),
@@ -595,176 +593,180 @@ class _GroupCard extends ConsumerWidget {
                     : '$pending of your messages are waiting for review'))
         : null;
 
-    return Material(
-      color: selected ? Brand.muted : Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: ValueKey('group-${group.id}'),
-        onTap: onOpen ?? () => context.push('/groups/${group.id}'),
+    return Tilt3D(
+      radius: 14,
+      maxAngle: 0.04,
+      child: Material(
+        color: selected ? Brand.muted : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
-        hoverColor: Brand.muted.withValues(alpha: 0.6),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GroupAvatar(
-                name: group.agenda,
-                size: 48,
-                live: controller && pending > 0,
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  group.agenda,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: hasUnread
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    letterSpacing: -0.25,
-                                    color: _ink,
-                                  ),
-                                ),
-                              ),
-                              if (group.pinned) ...[
-                                const SizedBox(width: 5),
-                                Icon(
-                                  PhosphorIconsFill.pushPin,
-                                  key: ValueKey('pinned-${group.id}'),
-                                  size: 13,
-                                  color: _faint,
-                                ),
-                              ],
-                              if (group.muted) ...[
-                                const SizedBox(width: 5),
-                                Icon(
-                                  PhosphorIconsRegular.bellSlash,
-                                  key: ValueKey('muted-${group.id}'),
-                                  size: 13,
-                                  color: _faint,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          listTimeLabel(activity),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: hasUnread
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: hasUnread ? _ink : _faint,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            preview ??
-                                (members == null
-                                    ? AppStrings.noMessagesYet
-                                    : '${members.length} '
-                                          '${members.length == 1 ? 'member' : 'members'}'
-                                          ' · ${AppStrings.noMessagesYet}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              height: 1.35,
-                              color: hasUnread ? _ink : _muted,
-                              fontWeight: hasUnread
-                                  ? FontWeight.w500
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                        if (hasUnread) ...[
-                          const SizedBox(width: 8),
-                          _UnreadBadge(count: unread),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    // Role, review status and the review shortcut; wraps
-                    // onto a second line when space runs out.
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 2,
-                      children: [
-                        _RoleTag(controller: controller),
-                        if (status != null)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (controller)
-                                const _LiveDot()
-                              else
-                                const Icon(
-                                  PhosphorIconsRegular.hourglassMedium,
-                                  size: 13,
-                                  color: _muted,
-                                ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  pendingSince != null && !controller
-                                      ? '$status · ${_ago(pendingSince)}'
-                                      : status,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: controller
-                                        ? FontWeight.w600
-                                        : FontWeight.w400,
-                                    color: controller ? _ink : _muted,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (status != null && controller)
-                          TextButton(
-                            onPressed: () =>
-                                context.push('/groups/${group.id}/review'),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 30),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              foregroundColor: _ink,
-                              textStyle: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            child: const Text('Review →'),
-                          ),
-                      ],
-                    ),
-                  ],
+        child: InkWell(
+          key: ValueKey('group-${group.id}'),
+          onTap: onOpen ?? () => context.push('/groups/${group.id}'),
+          borderRadius: BorderRadius.circular(14),
+          hoverColor: Brand.muted.withValues(alpha: 0.6),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GroupAvatar(
+                  name: group.agenda,
+                  size: 48,
+                  live: controller && pending > 0,
                 ),
-              ),
-            ],
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    group.agenda,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15.5,
+                                      fontWeight: hasUnread
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      letterSpacing: -0.25,
+                                      color: _ink,
+                                    ),
+                                  ),
+                                ),
+                                if (group.pinned) ...[
+                                  const SizedBox(width: 5),
+                                  Icon(
+                                    PhosphorIconsFill.pushPin,
+                                    key: ValueKey('pinned-${group.id}'),
+                                    size: 13,
+                                    color: _faint,
+                                  ),
+                                ],
+                                if (group.muted) ...[
+                                  const SizedBox(width: 5),
+                                  Icon(
+                                    PhosphorIconsRegular.bellSlash,
+                                    key: ValueKey('muted-${group.id}'),
+                                    size: 13,
+                                    color: _faint,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            listTimeLabel(activity),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: hasUnread
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: hasUnread ? _ink : _faint,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              preview ??
+                                  (members == null
+                                      ? AppStrings.noMessagesYet
+                                      : '${members.length} '
+                                            '${members.length == 1 ? 'member' : 'members'}'
+                                            ' · ${AppStrings.noMessagesYet}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                height: 1.35,
+                                color: hasUnread ? _ink : _muted,
+                                fontWeight: hasUnread
+                                    ? FontWeight.w500
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          if (hasUnread) ...[
+                            const SizedBox(width: 8),
+                            _UnreadBadge(count: unread),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      // Role, review status and the review shortcut; wraps
+                      // onto a second line when space runs out.
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 2,
+                        children: [
+                          _RoleTag(controller: controller),
+                          if (status != null)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (controller)
+                                  const _LiveDot()
+                                else
+                                  Icon(
+                                    PhosphorIconsRegular.hourglassMedium,
+                                    size: 13,
+                                    color: _muted,
+                                  ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    pendingSince != null && !controller
+                                        ? '$status · ${_ago(pendingSince)}'
+                                        : status,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: controller
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      color: controller ? _ink : _muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (status != null && controller)
+                            TextButton(
+                              onPressed: () =>
+                                  context.push('/groups/${group.id}/review'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 30),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor: _ink,
+                                textStyle: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              child: const Text('Review →'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -858,8 +860,8 @@ class _UnreadBadge extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: Brand.onAccent,
             fontSize: 11,
             fontWeight: FontWeight.w700,
             height: 1,
@@ -878,10 +880,7 @@ class _LiveDot extends StatelessWidget {
     return Container(
       width: 8,
       height: 8,
-      decoration: const BoxDecoration(
-        color: Brand.accent,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: Brand.accent, shape: BoxShape.circle),
     );
   }
 }
@@ -924,14 +923,14 @@ class _NoMatch extends StatelessWidget {
             height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Brand.card,
               shape: BoxShape.circle,
               border: Border.all(color: _border),
             ),
-            child: const Icon(Icons.manage_search, size: 26, color: _muted),
+            child: Icon(Icons.manage_search, size: 26, color: _muted),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'No groups match your search',
             style: TextStyle(
               fontSize: 16,
@@ -940,7 +939,7 @@ class _NoMatch extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Try searching by a broader keyword, agenda title, or start a new group discussion.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: _muted),
@@ -950,7 +949,7 @@ class _NoMatch extends StatelessWidget {
             onPressed: onClear,
             style: FilledButton.styleFrom(
               backgroundColor: Brand.accent,
-              foregroundColor: Colors.white,
+              foregroundColor: Brand.onAccent,
             ),
             child: const Text('Clear Filters & Search'),
           ),
@@ -982,7 +981,7 @@ class _EmptyGroupsView extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Brand.card,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: _border),
                 ),
@@ -991,18 +990,18 @@ class _EmptyGroupsView extends StatelessWidget {
                     Container(
                       width: 56,
                       height: 56,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: Brand.muted,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         PhosphorIconsRegular.chatsCircle,
                         size: 26,
                         color: _ink,
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const Text(
+                    Text(
                       'Your first group',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -1012,7 +1011,7 @@ class _EmptyGroupsView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Groups are where your team talks it out. Join one with '
                       'an invite link or start your own.',
                       textAlign: TextAlign.center,
@@ -1048,12 +1047,12 @@ class _EmptyGroupsView extends StatelessWidget {
                 key: const ValueKey('groups-empty-explore'),
                 onPressed: () => context.go('/feed'),
                 iconAlignment: IconAlignment.end,
-                icon: const Icon(
+                icon: Icon(
                   PhosphorIconsRegular.arrowRight,
                   size: 15,
                   color: Brand.inkSoft,
                 ),
-                label: const Text(
+                label: Text(
                   'Or explore community questions',
                   style: TextStyle(
                     fontSize: 13.5,
@@ -1090,7 +1089,7 @@ class _FirstStepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = primary ? Colors.white : _ink;
+    final fg = primary ? Brand.card : _ink;
     final sub = primary ? const Color(0xFFD4D4D8) : Brand.inkSoft;
     return Semantics(
       button: true,
@@ -1098,7 +1097,7 @@ class _FirstStepCard extends StatelessWidget {
       excludeSemantics: true,
       child: PressScale(
         child: Material(
-          color: primary ? _ink : Colors.white,
+          color: primary ? _ink : Brand.card,
           borderRadius: BorderRadius.circular(20),
           child: InkWell(
             onTap: onTap,
@@ -1117,7 +1116,7 @@ class _FirstStepCard extends StatelessWidget {
                     height: 40,
                     decoration: BoxDecoration(
                       color: primary
-                          ? Colors.white.withValues(alpha: 0.12)
+                          ? Brand.card.withValues(alpha: 0.12)
                           : Brand.muted,
                       shape: BoxShape.circle,
                     ),
@@ -1173,13 +1172,13 @@ class _HowItWorksStrip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Brand.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _border),
       ),
       child: Column(
         children: [
-          const Text(
+          Text(
             'HOW TALK IT OUT WORKS',
             style: TextStyle(
               fontSize: 11,
@@ -1199,7 +1198,7 @@ class _HowItWorksStrip extends StatelessWidget {
                       Container(
                         width: 34,
                         height: 34,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: Brand.muted,
                           shape: BoxShape.circle,
                         ),
@@ -1209,7 +1208,7 @@ class _HowItWorksStrip extends StatelessWidget {
                       Text(
                         label,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           height: 1.3,
                           fontWeight: FontWeight.w600,
@@ -1225,7 +1224,7 @@ class _HowItWorksStrip extends StatelessWidget {
           Text(
             AppStrings.anonymousDisclosure,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11.5, color: Brand.inkSoft),
+            style: TextStyle(fontSize: 11.5, color: Brand.inkSoft),
           ),
         ],
       ),
@@ -1261,7 +1260,7 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
         ref.invalidate(myInvitationsProvider);
         messenger.showSnackBar(
           SnackBar(
-            backgroundColor: Brand.ink,
+            backgroundColor: Brand.accent,
             content: Text('Declined. You were not added to ${inv.agenda}.'),
           ),
         );
@@ -1288,7 +1287,7 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
             invitations.length == 1
                 ? 'Invitation'
                 : 'Invitations (${invitations.length})',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
               color: Brand.ink,
@@ -1301,7 +1300,7 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Brand.card,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Brand.ink, width: 1.2),
             ),
@@ -1310,7 +1309,7 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       PhosphorIconsRegular.userPlus,
                       size: 20,
                       color: Brand.ink,
@@ -1321,7 +1320,7 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
                         inv.agenda,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: Brand.ink,
@@ -1334,10 +1333,10 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
                 Text(
                   '${inv.invitedBy ?? 'Someone'} invited you · '
                   '${inv.memberCount == 1 ? '1 member' : '${inv.memberCount} members'}',
-                  style: const TextStyle(fontSize: 12.5, color: Brand.inkSoft),
+                  style: TextStyle(fontSize: 12.5, color: Brand.inkSoft),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'You join only if you accept. Anonymous messages are hidden from the group but visible to the controller.',
                   style: TextStyle(
                     fontSize: 12,
@@ -1365,7 +1364,7 @@ class _InvitationsSectionState extends ConsumerState<_InvitationsSection> {
                             ? null
                             : () => _answer(inv, accept: true),
                         style: FilledButton.styleFrom(
-                          backgroundColor: Brand.ink,
+                          backgroundColor: Brand.accent,
                         ),
                         child: const Text('Accept'),
                       ),
@@ -1386,7 +1385,7 @@ class _PickAGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
+    return ColoredBox(
       color: Brand.canvas,
       child: Center(
         child: Column(

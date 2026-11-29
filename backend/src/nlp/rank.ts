@@ -75,6 +75,8 @@ export interface RankPost {
   inMyGroups: boolean;
   /** The viewer already liked or answered it. */
   engagedByMe: boolean;
+  /** Premium author (Run 145): a modest lift, never above real interest. */
+  authorPremium?: boolean;
 }
 
 export interface EngagedPost {
@@ -94,6 +96,8 @@ export interface ViewerProfile {
   /** Interests the viewer said "Not interested" to (with strength). */
   disliked: Map<string, number>;
   now: Date;
+  /** Interests in the viewer's own words (Run 145), matched in post text. */
+  custom?: string[];
 }
 
 export type ReasonKind =
@@ -104,7 +108,8 @@ export type ReasonKind =
   | 'popular'
   | 'new'
   | 'explore'
-  | 'yours';
+  | 'yours'
+  | 'custom';
 
 export interface Reason {
   kind: ReasonKind;
@@ -181,6 +186,10 @@ export function rankForYou(candidates: RankPost[], viewer: ViewerProfile): Ranke
     addInto(taste, tfidf(engagedTerms[i], idf), e.weight * Math.exp(-ageDays / SIGNAL_DECAY_DAYS));
   });
   for (const id of viewer.picked) addInto(taste, tfidf(interestTerms(id), idf), 0.5);
+  const custom = (viewer.custom ?? [])
+    .map((phrase) => ({ phrase, words: terms(phrase) }))
+    .filter((c) => c.words.length > 0);
+  for (const c of custom) addInto(taste, tfidf(c.words, idf), 0.8);
   normalize(taste);
   const hasTaste = taste.size > 0;
 
@@ -195,6 +204,7 @@ export function rankForYou(candidates: RankPost[], viewer: ViewerProfile): Ranke
   interface Scored {
     post: RankPost;
     score: number;
+    customHit: string | null;
     parts: Record<'interest' | 'similar' | 'popular' | 'fresh' | 'network', number>;
     topInterest: string | null;
     topSource: 'picked' | 'learned' | null;
@@ -221,7 +231,12 @@ export function rankForYou(candidates: RankPost[], viewer: ViewerProfile): Ranke
     const ageDays = (now - p.createdAt.getTime()) / DAY_MS;
     const fresh = Math.exp(-Math.max(0, ageDays) / 3);
     const network = p.inMyGroups ? 1 : 0;
+    // Own-words interests: every word of the phrase appears in the post.
+    const words = new Set(docTerms.get(p.id)!);
+    const customHit = custom.find((c) => c.words.every((w) => words.has(w)))?.phrase ?? null;
     let score = 0.4 * interest + 0.2 * similar + 0.2 * popular + 0.12 * fresh + 0.08 * network;
+    if (customHit) score += 0.35;
+    if (p.authorPremium) score += 0.08;
     // Your own question: on top for its first hour (so you see it went out,
     // as on Instagram), then rarely.
     const mineFresh = p.authorId === viewer.userId && now - p.createdAt.getTime() < 3600000;
@@ -232,6 +247,7 @@ export function rankForYou(candidates: RankPost[], viewer: ViewerProfile): Ranke
     return {
       post: p,
       score,
+      customHit,
       parts: { interest, similar, popular, fresh, network },
       topInterest: topContribution > 0 ? topInterest : null,
       topSource: topInterest === null || topContribution <= 0
@@ -308,6 +324,9 @@ export function rankForYou(candidates: RankPost[], viewer: ViewerProfile): Ranke
       return { kind: 'explore', text: `Something new: ${labelOf(primary)}`, interest: primary };
     }
     const p = s.parts;
+    if (s.customHit) {
+      return { kind: 'custom', text: `Because you follow ${s.customHit}` };
+    }
     if (s.topInterest && p.interest >= 0.25) {
       return s.topSource === 'picked'
         ? { kind: 'interest', text: `Because you follow ${labelOf(s.topInterest)}`, interest: s.topInterest }

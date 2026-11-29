@@ -1,10 +1,13 @@
 import 'package:talk_it_out/app/repository_providers.dart';
+import 'package:talk_it_out/features/premium/data/billing_repository.dart';
+import 'package:talk_it_out/core/errors/repository_exception.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
+import 'package:talk_it_out/core/ui/back_disc.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 import 'package:talk_it_out/core/ui/brand.dart';
 import 'package:talk_it_out/core/ui/floating_emblem.dart';
@@ -63,6 +66,27 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
         case PurchaseOutcome.unavailable:
           _snack(AppStrings.premiumStoreUnavailable);
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startBeta() async {
+    tapFeedback();
+    setState(() => _busy = true);
+    try {
+      final next = await ref.read(billingRepositoryProvider).startBeta();
+      ref.invalidate(entitlementsProvider);
+      ref.invalidate(betaOfferProvider);
+      final end = next.expiresAt;
+      _snack(
+        end == null
+            ? AppStrings.premiumThanks
+            : AppStrings.premiumBetaStarted(shortDate(end)),
+      );
+    } on RepositoryException catch (e) {
+      ref.invalidate(betaOfferProvider);
+      _snack(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -127,6 +151,8 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
   Widget build(BuildContext context) {
     final ent = ref.watch(entitlementsProvider).value ?? Entitlements.free;
     final store = ref.watch(storePurchasesProvider);
+    final beta = ref.watch(betaOfferProvider).value ?? BetaOffer.none;
+    final webPayReady = ref.watch(razorpayEnabledProvider).value ?? false;
     final hPad = pageHPad(MediaQuery.sizeOf(context).width, maxContent: 760);
     return Scaffold(
       backgroundColor: Brand.canvas,
@@ -135,10 +161,12 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
         backgroundColor: Brand.canvas,
         foregroundColor: Brand.ink,
         systemOverlayStyle: SystemUiOverlayStyle.dark,
-        shape: const RoundedRectangleBorder(),
+        shape: Border(bottom: BorderSide(color: Brand.border)),
+        title: const Text('Premium'),
+        centerTitle: true,
         leading: IconButton(
           tooltip: 'Close',
-          icon: const Icon(PhosphorIconsRegular.x),
+          icon: const BackDisc(icon: PhosphorIconsRegular.x),
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/profile'),
         ),
@@ -151,7 +179,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
               child: FloatingEmblem(icon: PhosphorIconsFill.crown, size: 84),
             ),
           ),
-          const Reveal(
+          Reveal(
             index: 1,
             child: Text(
               AppStrings.premiumTitle,
@@ -165,7 +193,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Reveal(
+          Reveal(
             index: 2,
             child: Text(
               AppStrings.premiumTagline,
@@ -188,11 +216,28 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
                         ? _cancelWeb
                         : null,
                   )
-                : _PriceCard(
-                    price: _storePrice ?? AppStrings.premiumPrice,
-                    busy: _busy,
-                    available: store.available,
-                    onBuy: _buy,
+                : Column(
+                    children: [
+                      // While payments are off, the free beta comes first.
+                      if (beta.available) ...[
+                        _BetaCard(
+                          days: beta.days,
+                          busy: _busy,
+                          onStart: _startBeta,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      _PriceCard(
+                        price: _storePrice ?? AppStrings.premiumPrice,
+                        busy: _busy,
+                        // On the web, only once Razorpay is set up.
+                        available: store.available && (!kIsWeb || webPayReady),
+                        unavailableText: kIsWeb
+                            ? AppStrings.premiumPaidSoon
+                            : AppStrings.premiumStoreUnavailable,
+                        onBuy: _buy,
+                      ),
+                    ],
                   ),
           ),
           const SizedBox(height: 22),
@@ -202,7 +247,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
           const SizedBox(height: 14),
           const _NeverSold(),
           const SizedBox(height: 20),
-          const Text(
+          Text(
             AppStrings.premiumDisclosure,
             key: ValueKey('premium-disclosure'),
             textAlign: TextAlign.center,
@@ -235,12 +280,107 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> {
   }
 }
 
+/// Free beta Premium (`API.md` 76): no payment, once per account.
+class _BetaCard extends StatelessWidget {
+  const _BetaCard({
+    required this.days,
+    required this.busy,
+    required this.onStart,
+  });
+
+  final int days;
+  final bool busy;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('premium-beta'),
+      padding: const EdgeInsets.all(18),
+      // Gold-tinted, as in the Stitch Premium export (Run 132).
+      decoration: BoxDecoration(
+        color: Brand.goldSoft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFC9A227)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                PhosphorIconsRegular.sparkle,
+                size: 18,
+                color: Color(0xFFC9A227),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  AppStrings.premiumBetaTitle,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Brand.ink,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Brand.card,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFC9A227)),
+                ),
+                child: Text(
+                  '₹0',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Brand.goldInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            AppStrings.premiumBetaBody(days),
+            style: TextStyle(fontSize: 14, height: 1.45, color: Brand.goldInk),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey('premium-beta-start'),
+              onPressed: busy ? null : onStart,
+              style: FilledButton.styleFrom(
+                backgroundColor: Brand.accent,
+                foregroundColor: Brand.onAccent,
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: const Text(AppStrings.premiumBetaStart),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PriceCard extends StatelessWidget {
   const _PriceCard({
     required this.price,
     required this.busy,
     required this.available,
     required this.onBuy,
+    this.unavailableText = AppStrings.premiumStoreUnavailable,
   });
 
   final String price;
@@ -248,12 +388,15 @@ class _PriceCard extends StatelessWidget {
   final bool available;
   final VoidCallback onBuy;
 
+  /// Said instead of the button when paying is not possible here.
+  final String unavailableText;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Brand.ink,
+        color: Brand.accent,
         borderRadius: BorderRadius.circular(20),
         boxShadow: Surfaces.raisedShadow,
       ),
@@ -266,11 +409,11 @@ class _PriceCard extends StatelessWidget {
               Text(
                 price,
                 key: const ValueKey('premium-price'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 40,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -1.2,
-                  color: Colors.white,
+                  color: Brand.onAccent,
                 ),
               ),
               const SizedBox(width: 6),
@@ -280,7 +423,7 @@ class _PriceCard extends StatelessWidget {
                   AppStrings.premiumPerMonth,
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.white.withValues(alpha: 0.7),
+                    color: Brand.onAccent.withValues(alpha: 0.7),
                   ),
                 ),
               ),
@@ -295,7 +438,7 @@ class _PriceCard extends StatelessWidget {
                   key: const ValueKey('premium-subscribe'),
                   onPressed: busy ? null : onBuy,
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
+                    backgroundColor: Brand.card,
                     foregroundColor: Brand.ink,
                     minimumSize: const Size.fromHeight(50),
                     shape: RoundedRectangleBorder(
@@ -320,13 +463,13 @@ class _PriceCard extends StatelessWidget {
             )
           else
             Text(
-              AppStrings.premiumStoreUnavailable,
+              unavailableText,
               key: const ValueKey('premium-store-unavailable'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.4,
-                color: Colors.white.withValues(alpha: 0.85),
+                color: Brand.onAccent.withValues(alpha: 0.85),
               ),
             ),
           if (available && kIsWeb)
@@ -338,7 +481,7 @@ class _PriceCard extends StatelessWidget {
                   Icon(
                     PhosphorIconsRegular.lockSimple,
                     size: 13,
-                    color: Colors.white.withValues(alpha: 0.7),
+                    color: Brand.onAccent.withValues(alpha: 0.7),
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -348,7 +491,7 @@ class _PriceCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.75),
+                        color: Brand.onAccent.withValues(alpha: 0.75),
                       ),
                     ),
                   ),
@@ -374,6 +517,8 @@ class _YouArePremium extends StatelessWidget {
     final end = ent.expiresAt;
     final line = end == null
         ? AppStrings.premiumNoEnd
+        : ent.provider == 'beta'
+        ? AppStrings.premiumBetaUntil(shortDate(end))
         : (ent.willRenew
               ? AppStrings.premiumRenews(shortDate(end))
               : AppStrings.premiumEnds(shortDate(end)));
@@ -387,17 +532,13 @@ class _YouArePremium extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            PhosphorIconsFill.sealCheck,
-            size: 28,
-            color: Brand.accentInk,
-          ),
+          Icon(PhosphorIconsFill.sealCheck, size: 28, color: Brand.accentInk),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   AppStrings.premiumYouHave,
                   style: TextStyle(
                     fontSize: 17,
@@ -407,7 +548,7 @@ class _YouArePremium extends StatelessWidget {
                 ),
                 Text(
                   line,
-                  style: const TextStyle(fontSize: 13, color: Brand.accentInk),
+                  style: TextStyle(fontSize: 13, color: Brand.accentInk),
                 ),
                 if (onCancelWeb != null)
                   TextButton(
@@ -434,7 +575,7 @@ class _NeverSold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(PhosphorIconsRegular.shieldCheck, size: 18, color: Brand.inkSoft),

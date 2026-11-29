@@ -87,7 +87,9 @@ const educationSchema = z
 
 /** Base URL prefix ('' or '/api/v1') this router was reached through. */
 function apiPrefix(req: Request): string {
-  return req.baseUrl.replace(/\/users$/, '');
+  // The API's own prefix (for example "/v1"), without the router's mount
+  // point, so media links from the feed and people routers work too.
+  return req.baseUrl.replace(/\/(users|posts|feed|groups|labs|people)$/, '');
 }
 
 export function mediaUrl(req: Request, mediaId: string | null): string | null {
@@ -267,8 +269,41 @@ export function createProfilesRouter(pool: Pool, requireAuth: RequireAuth): Rout
     const raw = req.params.userId;
     const userId = raw === 'me' ? req.user!.id : requireEntryId(raw, 'profile');
     const self = userId === req.user!.id;
+    // Verified tick and post count (Run 145, API.md 84).
+    const extras = async () => {
+      const { rows } = await pool.query<{
+        premium: boolean;
+        post_count: number;
+        pinned_post_id: string | null;
+        answer_votes: number;
+        best_answers: number;
+      }>(
+        `SELECT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = $1
+                          AND s.status IN ('active', 'grace', 'cancelled')
+                          AND (s.expires_at IS NULL OR s.expires_at > now())) AS premium,
+                (SELECT count(*)::int FROM posts WHERE author_id = $1) AS post_count,
+                (SELECT pinned_post_id FROM users WHERE id = $1) AS pinned_post_id,
+                (SELECT count(*)::int FROM comment_votes v JOIN comments c ON c.id = v.comment_id
+                  WHERE c.author_id = $1 AND v.user_id <> $1) AS answer_votes,
+                (SELECT count(*)::int FROM posts p JOIN comments c ON c.id = p.best_comment_id
+                  WHERE c.author_id = $1 AND p.author_id <> $1) AS best_answers`,
+        [userId],
+      );
+      const votes = rows[0]?.answer_votes ?? 0;
+      const best = rows[0]?.best_answers ?? 0;
+      return {
+        premium: rows[0]?.premium === true,
+        post_count: rows[0]?.post_count ?? 0,
+        // Helpful points (Run 156, API.md 95): upvotes on your answers plus
+        // 5 for each best answer. Only public, named answers count.
+        helpful_points: votes + 5 * best,
+        best_answers: best,
+        // Pinned to the top of the profile (Premium, API.md 88).
+        pinned_post_id: rows[0]?.pinned_post_id ?? null,
+      };
+    };
     if (self) {
-      res.json(await loadProfile(pool, req, userId, true));
+      res.json({ ...(await loadProfile(pool, req, userId, true)), ...(await extras()) });
       return;
     }
     const blocks = await pool.query<{ blocker_id: string }>(
@@ -282,6 +317,16 @@ export function createProfilesRouter(pool: Pool, requireAuth: RequireAuth): Rout
     }
     const blockedByMe = blocks.rows.length > 0;
     const profile = await loadProfile(pool, req, userId, false);
+    if (!blockedByMe) {
+      // Who viewed your profile (API.md 88): one row per viewer per day.
+      await pool
+        .query(
+          `INSERT INTO profile_views (profile_id, viewer_id) VALUES ($1, $2)
+           ON CONFLICT (profile_id, viewer_id, day) DO UPDATE SET viewed_at = now()`,
+          [userId, req.user!.id],
+        )
+        .catch(() => undefined);
+    }
     if (blockedByMe) {
       // Only what is needed to recognise and unblock them.
       res.json({
@@ -305,7 +350,12 @@ export function createProfilesRouter(pool: Pool, requireAuth: RequireAuth): Rout
        WHERE a.user_id = $1 AND b.user_id = $2`,
       [req.user!.id, userId],
     );
-    res.json({ ...profile, shared_groups: rows[0]?.shared ?? 0, blocked_by_me: false });
+    res.json({
+      ...profile,
+      ...(await extras()),
+      shared_groups: rows[0]?.shared ?? 0,
+      blocked_by_me: false,
+    });
   });
 
   router.put('/me/profile', async (req, res) => {

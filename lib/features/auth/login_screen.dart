@@ -13,12 +13,12 @@ import 'package:talk_it_out/features/auth/auth_frame.dart';
 import 'package:talk_it_out/core/ui/app_icons.dart';
 
 // Stitch Monochrome Precision design tokens
-const _kPrimary = Brand.accent;
-const _kSurfaceMuted = Brand.muted;
-const _kBorderSubtle = Brand.border;
-const _kTextPrimary = Brand.ink;
-const _kTextSecondary = Brand.inkSoft;
-const _kTextTertiary = Brand.inkFaint;
+Color get _kPrimary => Brand.accent;
+Color get _kSurfaceMuted => Brand.muted;
+Color get _kBorderSubtle => Brand.border;
+Color get _kTextPrimary => Brand.ink;
+Color get _kTextSecondary => Brand.inkSoft;
+Color get _kTextTertiary => Brand.inkFaint;
 
 /// Login screen matching the Stitch Monochrome Precision PNG mockup exactly.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -143,19 +143,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: Container(
                             width: 48,
                             height: 48,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: _kPrimary,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               PhosphorIconsFill.chatsCircle,
-                              color: Colors.white,
+                              color: Brand.onAccent,
                               size: 24,
                             ),
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'Talk It Out',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -166,7 +166,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Center(
+                        Center(
                           child: SizedBox(
                             width: 250,
                             child: Text(
@@ -196,7 +196,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Flexible(
+                            Flexible(
                               child: Text(
                                 'Email',
                                 overflow: TextOverflow.ellipsis,
@@ -216,11 +216,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           child: TextField(
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               color: _kTextPrimary,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               filled: false,
                               hintText: 'you@example.com',
                               hintStyle: TextStyle(
@@ -250,7 +250,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Password',
                               style: TextStyle(
                                 fontSize: 13,
@@ -262,7 +262,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               onTap: _busy
                                   ? null
                                   : () => context.push('/forgot-password'),
-                              child: const Text(
+                              child: Text(
                                 'Forgot?',
                                 style: TextStyle(
                                   fontSize: 12,
@@ -279,7 +279,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         _FieldFrame(
                           child: Row(
                             children: [
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 10),
                                 child: Icon(
                                   PhosphorIconsRegular.lockSimple,
@@ -292,12 +292,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   controller: _password,
                                   focusNode: _passwordFocus,
                                   obscureText: _obscure,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     color: _kTextPrimary,
                                     letterSpacing: 2,
                                   ),
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     filled: false,
                                     hintText: 'Your password',
                                     hintStyle: TextStyle(
@@ -347,7 +347,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 children: [
                                   _MinimalSwitch(value: _keepSession),
                                   const SizedBox(width: 8),
-                                  const Text(
+                                  Text(
                                     'Keep me signed in',
                                     style: TextStyle(
                                       fontSize: 12.5,
@@ -364,8 +364,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: 10),
                           Text(
                             _error!,
-                            style: const TextStyle(
-                              color: Color(0xFFBA1A1A),
+                            style: TextStyle(
+                              color: Brand.danger,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                             ),
@@ -380,22 +380,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onPressed: _busy ? null : _submit,
                             style: FilledButton.styleFrom(
                               backgroundColor: _kPrimary,
-                              foregroundColor: Colors.white,
+                              foregroundColor: Brand.onAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               padding: EdgeInsets.zero,
                             ),
                             child: _busy
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 18,
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: Brand.onAccent,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Flexible(
@@ -404,7 +404,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           style: TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w600,
-                                            color: Colors.white,
+                                            color: Brand.onAccent,
                                           ),
                                         ),
                                       ),
@@ -412,7 +412,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       Icon(
                                         PhosphorIconsRegular.arrowRight,
                                         size: 16,
-                                        color: Colors.white,
+                                        color: Brand.onAccent,
                                       ),
                                       // Hidden text for test assertion match
                                       SizedBox(
@@ -440,9 +440,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         // Sign up: easy to find, right under the sign-in options.
                         Row(
                           children: [
-                            const Expanded(
-                              child: Divider(color: _kBorderSubtle),
-                            ),
+                            Expanded(child: Divider(color: _kBorderSubtle)),
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -455,9 +453,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                             ),
-                            const Expanded(
-                              child: Divider(color: _kBorderSubtle),
-                            ),
+                            Expanded(child: Divider(color: _kBorderSubtle)),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -471,7 +467,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 : () => context.go('/register'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: _kTextPrimary,
-                              side: const BorderSide(
+                              side: BorderSide(
                                 color: _kTextPrimary,
                                 width: 1.2,
                               ),
@@ -497,7 +493,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             color: _kSurfaceMuted,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Row(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Padding(
@@ -574,10 +570,7 @@ class _MinimalSwitch extends StatelessWidget {
       child: Container(
         width: 12,
         height: 12,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: Brand.card, shape: BoxShape.circle),
       ),
     );
   }
@@ -607,7 +600,7 @@ class _SavedAccounts extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Continue as',
             style: TextStyle(
               fontSize: 12,
@@ -620,7 +613,7 @@ class _SavedAccounts extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Material(
-                color: a.email == chosenEmail ? Brand.accentSoft : Colors.white,
+                color: a.email == chosenEmail ? Brand.accentSoft : Brand.card,
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   key: ValueKey('saved-account-${a.email}'),
@@ -643,8 +636,8 @@ class _SavedAccounts extends ConsumerWidget {
                           backgroundColor: _kTextPrimary,
                           child: Text(
                             a.initials,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: Brand.onAccent,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -659,7 +652,7 @@ class _SavedAccounts extends ConsumerWidget {
                                 a.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
                                   color: _kTextPrimary,
@@ -669,7 +662,7 @@ class _SavedAccounts extends ConsumerWidget {
                                 a.google
                                     ? '${a.maskedEmail} · Google'
                                     : a.maskedEmail,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
                                   color: _kTextSecondary,
                                 ),
@@ -680,7 +673,7 @@ class _SavedAccounts extends ConsumerWidget {
                         IconButton(
                           key: ValueKey('forget-account-${a.email}'),
                           tooltip: 'Remove from this device',
-                          icon: const Icon(
+                          icon: Icon(
                             PhosphorIconsRegular.x,
                             size: 18,
                             color: _kTextSecondary,
@@ -711,7 +704,7 @@ class _SavedAccounts extends ConsumerWidget {
               ),
               child: Text(
                 hint!,
-                style: const TextStyle(fontSize: 12.5, color: Brand.accentInk),
+                style: TextStyle(fontSize: 12.5, color: Brand.accentInk),
               ),
             ),
           TextButton(
@@ -747,7 +740,7 @@ class _FieldFrameState extends State<_FieldFrame> {
         duration: const Duration(milliseconds: 160),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: _focused ? Colors.white : _kSurfaceMuted,
+          color: _focused ? Brand.card : _kSurfaceMuted,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: _focused ? _kTextPrimary : Brand.border,
@@ -785,7 +778,7 @@ class _HowItWorks extends StatelessWidget {
       children: [
         for (var i = 0; i < _steps.length; i++) ...[
           if (i > 0)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 2),
               child: Icon(
                 PhosphorIconsRegular.caretRight,
@@ -800,7 +793,7 @@ class _HowItWorks extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Brand.card,
                     shape: BoxShape.circle,
                     border: Border.all(color: Brand.border),
                   ),
@@ -810,7 +803,7 @@ class _HowItWorks extends StatelessWidget {
                 Text(
                   _steps[i].$2,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     height: 1.25,
                     fontWeight: FontWeight.w500,

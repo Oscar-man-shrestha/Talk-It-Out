@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:talk_it_out/features/premium/extras_screens.dart';
+import 'package:talk_it_out/features/premium/labs_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:talk_it_out/app/repository_providers.dart';
 import 'package:talk_it_out/app/shell.dart';
+import 'package:talk_it_out/app/wide_page_frame.dart';
 import 'package:talk_it_out/core/models/enums.dart';
 import 'package:talk_it_out/core/strings/app_strings.dart';
+import 'package:talk_it_out/features/discovery/find_people_screen.dart';
 import 'package:talk_it_out/features/auth/forgot_password_screen.dart';
 import 'package:talk_it_out/features/legal/legal_screen.dart';
 import 'package:talk_it_out/features/auth/login_screen.dart';
@@ -23,6 +27,7 @@ import 'package:talk_it_out/features/groups/members_screen.dart';
 import 'package:talk_it_out/features/groups/my_messages_screen.dart';
 import 'package:talk_it_out/features/notifications/notifications_screen.dart';
 import 'package:talk_it_out/features/profile/profile_screen.dart';
+import 'package:talk_it_out/features/premium/member_premium_screens.dart';
 import 'package:talk_it_out/features/premium/group_insights_screen.dart';
 import 'package:talk_it_out/features/premium/premium_screen.dart';
 import 'package:talk_it_out/features/review/review_detail_screen.dart';
@@ -33,6 +38,10 @@ import 'package:talk_it_out/features/groups/group_info_screen.dart';
 import 'package:talk_it_out/features/premium/premium_tools_screens.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Pages opened above the tabs keep the sidebar on wide screens (Run 160).
+Widget _framed(GoRouterState state, Widget page) =>
+    WidePageFrame(location: state.uri.path, child: page);
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh(ref);
@@ -55,21 +64,59 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/premium',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const PremiumScreen(),
+        builder: (context, state) => _framed(state, const PremiumScreen()),
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
+        builder: (context, state) => _framed(state, const SettingsScreen()),
       ),
       GoRoute(
         path: '/starred',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const StarredScreen(),
+        builder: (context, state) => _framed(state, const StarredScreen()),
+      ),
+      // Premium extras (Run 149).
+      GoRoute(
+        path: '/labs',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const LabsScreen()),
+      ),
+      GoRoute(
+        path: '/profile-views',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const ProfileViewsScreen()),
+      ),
+      GoRoute(
+        path: '/stickers',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const StickersScreen()),
+      ),
+      // Find people (Run 145).
+      GoRoute(
+        path: '/find',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const FindPeopleScreen()),
+      ),
+      // Premium for every member (Run 133).
+      GoRoute(
+        path: '/digest',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const DigestScreen()),
+      ),
+      GoRoute(
+        path: '/voice',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const VoiceStatsScreen()),
+      ),
+      GoRoute(
+        path: '/later',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => _framed(state, const LaterScreen()),
       ),
       GoRoute(
         path: '/chat-theme',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const ChatThemeScreen(),
+        builder: (context, state) => _framed(state, const ChatThemeScreen()),
       ),
       GoRoute(
         path: '/legal/:page',
@@ -89,8 +136,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/people/:userId',
-        builder: (context, state) =>
-            PersonProfileScreen(userId: state.pathParameters['userId']!),
+        builder: (context, state) => _framed(
+          state,
+          PersonProfileScreen(userId: state.pathParameters['userId']!),
+        ),
       ),
       GoRoute(
         path: '/welcome',
@@ -105,7 +154,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/blocked',
-        builder: (context, state) => const BlockedPeopleScreen(),
+        builder: (context, state) =>
+            _framed(state, const BlockedPeopleScreen()),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -121,56 +171,78 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'new',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const CreateGroupScreen(),
+                    builder: (context, state) =>
+                        _framed(state, const CreateGroupScreen()),
                   ),
                   GoRoute(
                     path: ':groupId',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => GroupChatScreen(
-                      groupId: state.pathParameters['groupId']!,
+                    builder: (context, state) => _framed(
+                      state,
+                      GroupChatScreen(
+                        groupId: state.pathParameters['groupId']!,
+                      ),
                     ),
                     routes: [
                       GoRoute(
                         path: 'info',
                         parentNavigatorKey: rootNavigatorKey,
-                        builder: (context, state) => GroupInfoScreen(
-                          groupId: state.pathParameters['groupId']!,
+                        builder: (context, state) => _framed(
+                          state,
+                          GroupInfoScreen(
+                            groupId: state.pathParameters['groupId']!,
+                          ),
                         ),
                       ),
                       GoRoute(
                         path: 'members',
                         parentNavigatorKey: rootNavigatorKey,
-                        builder: (context, state) => MembersScreen(
-                          groupId: state.pathParameters['groupId']!,
+                        builder: (context, state) => _framed(
+                          state,
+                          MembersScreen(
+                            groupId: state.pathParameters['groupId']!,
+                          ),
                         ),
                       ),
                       GoRoute(
                         path: 'mine',
                         parentNavigatorKey: rootNavigatorKey,
-                        builder: (context, state) => MyMessagesScreen(
-                          groupId: state.pathParameters['groupId']!,
+                        builder: (context, state) => _framed(
+                          state,
+                          MyMessagesScreen(
+                            groupId: state.pathParameters['groupId']!,
+                          ),
                         ),
                       ),
                       GoRoute(
                         path: 'insights',
                         parentNavigatorKey: rootNavigatorKey,
-                        builder: (context, state) => GroupInsightsScreen(
-                          groupId: state.pathParameters['groupId']!,
+                        builder: (context, state) => _framed(
+                          state,
+                          GroupInsightsScreen(
+                            groupId: state.pathParameters['groupId']!,
+                          ),
                         ),
                       ),
                       GoRoute(
                         path: 'review',
                         parentNavigatorKey: rootNavigatorKey,
-                        builder: (context, state) => ReviewQueueScreen(
-                          groupId: state.pathParameters['groupId']!,
+                        builder: (context, state) => _framed(
+                          state,
+                          ReviewQueueScreen(
+                            groupId: state.pathParameters['groupId']!,
+                          ),
                         ),
                         routes: [
                           GoRoute(
                             path: ':messageId',
                             parentNavigatorKey: rootNavigatorKey,
-                            builder: (context, state) => ReviewDetailScreen(
-                              groupId: state.pathParameters['groupId']!,
-                              messageId: state.pathParameters['messageId']!,
+                            builder: (context, state) => _framed(
+                              state,
+                              ReviewDetailScreen(
+                                groupId: state.pathParameters['groupId']!,
+                                messageId: state.pathParameters['messageId']!,
+                              ),
                             ),
                           ),
                         ],
@@ -190,20 +262,30 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'new',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => const NewPostScreen(),
+                    // ?title= starts a question (Run 156: the weekly prompt).
+                    builder: (context, state) => _framed(
+                      state,
+                      NewPostScreen(
+                        initialTitle: state.uri.queryParameters['title'],
+                      ),
+                    ),
                   ),
                   GoRoute(
                     path: 'interests',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => InterestPickerScreen(
-                      firstRun: state.uri.queryParameters['first'] == '1',
+                    builder: (context, state) => _framed(
+                      state,
+                      InterestPickerScreen(
+                        firstRun: state.uri.queryParameters['first'] == '1',
+                      ),
                     ),
                   ),
                   GoRoute(
                     path: ':postId',
                     parentNavigatorKey: rootNavigatorKey,
-                    builder: (context, state) => PostDetailScreen(
-                      postId: state.pathParameters['postId']!,
+                    builder: (context, state) => _framed(
+                      state,
+                      PostDetailScreen(postId: state.pathParameters['postId']!),
                     ),
                   ),
                 ],

@@ -94,7 +94,7 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
       Navigator.of(context).pop();
       messenger.showSnackBar(
         SnackBar(
-          backgroundColor: Brand.ink,
+          backgroundColor: Brand.accent,
           content: Text('You are now @$saved'),
         ),
       );
@@ -139,7 +139,7 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Your @handle',
             style: TextStyle(
               fontSize: 18,
@@ -148,7 +148,7 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'People can find and add you by your name or handle. Your email stays private.',
             style: TextStyle(fontSize: 13, height: 1.4, color: Brand.inkSoft),
           ),
@@ -163,12 +163,12 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
               FilteringTextInputFormatter.allow(RegExp('[a-zA-Z0-9._]')),
               LengthLimitingTextInputFormatter(30),
             ],
-            style: const TextStyle(fontSize: 16, color: Brand.ink),
+            style: TextStyle(fontSize: 16, color: Brand.ink),
             decoration: InputDecoration(
               prefixText: '@',
               hintText: 'your.handle',
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Brand.card,
               suffixIcon: _checking
                   ? const Padding(
                       padding: EdgeInsets.all(14),
@@ -193,7 +193,7 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
                   : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Brand.border),
+                borderSide: BorderSide(color: Brand.border),
               ),
             ),
           ),
@@ -203,7 +203,7 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
               current == null && _check == null
                   ? 'Ideas for you'
                   : 'Try one of these',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: Brand.inkSoft,
@@ -218,8 +218,8 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
                   ActionChip(
                     label: Text('@$idea'),
                     onPressed: () => _use(idea),
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Brand.border),
+                    backgroundColor: Brand.card,
+                    side: BorderSide(color: Brand.border),
                     shape: const StadiumBorder(),
                   ),
               ],
@@ -232,8 +232,8 @@ class _HandleEditorState extends ConsumerState<HandleEditor> {
               key: const ValueKey('handle-save'),
               onPressed: ok && !unchanged && !_saving ? _save : null,
               style: FilledButton.styleFrom(
-                backgroundColor: Brand.ink,
-                foregroundColor: Colors.white,
+                backgroundColor: Brand.accent,
+                foregroundColor: Brand.onAccent,
                 minimumSize: const Size.fromHeight(48),
                 shape: const StadiumBorder(),
               ),

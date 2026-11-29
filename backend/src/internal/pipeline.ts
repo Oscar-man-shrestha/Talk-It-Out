@@ -196,7 +196,7 @@ export function createInternalPipelineRouter(pool: Pool, appConfig: Config): Rou
       `SELECT j.id AS job_id, r.id AS raw_message_id,
               r.original_text AS text, g.agenda AS group_agenda,
               CASE WHEN r.is_anonymous THEN 'professional'
-                   ELSE coalesce(up.rewrite_tone, 'professional') END AS tone
+                   ELSE coalesce(r.preview_tone, up.rewrite_tone, 'professional') END AS tone
        FROM jobs j
        JOIN raw_messages r ON r.id = j.raw_message_id
        JOIN groups g ON g.id = r.group_id

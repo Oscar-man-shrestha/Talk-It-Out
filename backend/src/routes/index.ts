@@ -12,6 +12,7 @@ import { createPeopleRouter } from './people';
 import { createGoogleAuthRouter } from './googleAuth';
 import { createGroupsRouter } from './groups';
 import { createMessagesRouter } from './messages';
+import { createLabsRouter } from './labs';
 import { createNotificationsRouter } from './notifications';
 import { createPasswordResetRouter } from './passwordReset';
 import { createAttachmentsRouter } from './attachments';
@@ -25,6 +26,10 @@ import { createBillingRouter } from './billing';
 import { createInsightsRouter } from './insights';
 import { createGroupSummaryRouter } from './groupSummary';
 import { createInvitationsRouter } from './invitations';
+import { createMemberPremiumRouter } from './memberPremium';
+import { createAssistRouter } from './assist';
+import { createAssistClient } from '../assistClient';
+import { createDiscoverRouter } from './discover';
 
 /**
  * The full API router. It is mounted at both / and /api/v1 so the Flutter
@@ -81,9 +86,15 @@ export function createApiRouter(
   );
   router.use('/messages', createMessagesRouter(pool, requireAuth));
   // Discovery paths first so GET /posts/:postId does not take them.
-  router.use('/posts', createFeedDiscoveryRouter(pool, requireAuth));
-  router.use('/posts', createFeedRouter(pool, requireAuth));
+  // Neural analysis and writing help from the local assist service (Run 156).
+  const assistClient = createAssistClient({
+    assistUrl: appConfig.assistUrl,
+    pipelineApiKey: appConfig.pipelineApiKey,
+  });
+  router.use('/posts', createFeedDiscoveryRouter(pool, requireAuth, assistClient));
+  router.use('/posts', createFeedRouter(pool, requireAuth, assistClient));
   router.use('/notifications', createNotificationsRouter(pool, requireAuth));
+  router.use('/labs', createLabsRouter(pool, requireAuth));
 
   // Additions after the v1 client contract (not yet called by the Flutter
   // app). Mounted after the routers above so they never shadow them.
@@ -109,8 +120,24 @@ export function createApiRouter(
       razorpayKeySecret: appConfig.razorpayKeySecret,
       razorpayWebhookSecret: appConfig.razorpayWebhookSecret,
       razorpayPlanId: appConfig.razorpayPlanId,
+      premiumBetaDays: appConfig.premiumBetaDays,
     }),
   );
+  // Premium for every member (API.md 77-80).
+  const memberPremium = createMemberPremiumRouter(pool, requireAuth, appConfig.pipelineMaxInputChars);
+  router.use('/me', memberPremium.me);
+  // Voice typing and resume reading (API.md 81).
+  router.use(
+    '/me',
+    createAssistRouter(requireAuth, {
+      assistUrl: appConfig.assistUrl,
+      pipelineApiKey: appConfig.pipelineApiKey,
+    }),
+  );
+  router.use('/groups', memberPremium.groups);
+  // Find people: branch first, tech filters (API.md 84). Before the
+  // /users/:id routes so 'discover' is never read as an id.
+  router.use('/users', createDiscoverRouter(pool, requireAuth));
   router.use('/users', createPeopleRouter(pool, requireAuth));
   router.use('/users', createProfilesRouter(pool, requireAuth));
   router.use('/users', createAccountRouter(pool, requireAuth));

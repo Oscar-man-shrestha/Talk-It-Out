@@ -16,6 +16,13 @@ abstract class Post with _$Post {
 
     /// One of [PostTopic] ids, or null.
     String? topic,
+
+    /// The author's own topic when [topic] is "other" (Run 149).
+    String? topicLabel,
+
+    /// What the post is for (`API.md` 82): discussion, doubt, help, collab
+    /// or work. Unknown values show as a discussion.
+    @Default('discussion') String kind,
     required String content,
     required bool nsfwFlag,
     @JsonKey(fromJson: flagsFromJson)

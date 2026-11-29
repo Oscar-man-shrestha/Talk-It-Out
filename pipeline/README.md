@@ -81,10 +81,11 @@ can be dropped in without touching orchestration.
 ## Running
 
 ### 1. Offline Verification & Unit Tests
-Requires Python 3.10+. No third-party dependencies (stdlib `urllib` only), so there is nothing to install for tests or development:
+Requires Python 3.10+. The rewrite worker itself is stdlib only (`urllib`). The assist server added NumPy, tokenizers, pypdf and python-docx (Run 156), so install the test requirements first:
 ```bash
 cd pipeline
-python -m unittest discover -s tests -t .    # full 148-test deterministic test suite
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests                     # full deterministic suite (260 tests; no model or network)
 python -m compileall talkitout_pipeline       # syntax verification
 ```
 

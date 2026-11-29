@@ -5270,3 +5270,15 @@ _The entries below were written on the branch `fix/backend-auth-ui-cleanup` (Mit
 - **Files modified:** `lib/app/{router,side_nav,wide_page_frame}.dart` (`wide_page_frame` new), `lib/core/ui/{rail_layout,person_avatar,app_icons}.dart` (`rail_layout`, `person_avatar` new), `lib/features/feed/{feed_screen,post_detail_screen,question_rail,edit_sheets,new_post_screen}.dart` (`question_rail` new), `lib/features/feed/data/mock_feed_repository.dart`, `lib/features/discovery/find_people_screen.dart`, `lib/features/groups/{group_chat_screen,chat_header}.dart`, `lib/core/strings/app_strings.dart`; `backend/src/routes/feed.ts`; tests updated (`labels-people`, `answers-groups`, widget tests); `API.md` (99).
 - **Quality gates (Runs 159–160, run 2026-11-29):** `dart format` 0 changed; `flutter analyze` no issues; `flutter test` 271 passed; backend `vitest` 409 passed (58 files).
 - **Notes:** Committed and pushed to `temp/project-completion-run070` at the user's request ("push in tempbrach").
+
+### Run 161: Pipeline CI fixed (test dependencies)
+- **Date/time:** 2026-11-29 (IST)
+- **Agent/tool:** Claude Code (Claude Opus 5.5), from the Auto-fix watch on PR #3.
+- **Phase:** CI repair. `pipeline-ci` failed on Python 3.10 and 3.13 at `7f73578`.
+- **Result:** Completed
+- **Summary:**
+  - Cause: the workflow installed nothing ("stdlib only"), but the assist server added in Run 156 imports NumPy, and its tests use pytest, tokenizers, pypdf and python-docx. Six test modules failed to import.
+  - Fix: new `pipeline/requirements-dev.txt` (lower bounds only, so pip picks versions that work on 3.10). The workflow installs it with pip caching and runs `python -m pytest -q tests`, so `tests/conftest.py` keeps the neural models off as intended. The README's test instructions now say the same.
+- **Files modified:** `.github/workflows/pipeline-ci.yml`, `pipeline/requirements-dev.txt` (new), `pipeline/README.md`.
+- **Quality gates:** pipeline suite in clean environments: 260 passed on Python 3.13 (venv) and 260 passed on Python 3.10 (`uv`). No Flutter or backend code changed.
+- **Notes:** Pushed to `temp/project-completion-run070` under the user's Auto-fix authorization.
